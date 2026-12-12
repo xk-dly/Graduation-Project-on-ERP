@@ -148,7 +148,7 @@
 - [x] 编写完整方案文档 [PLAN.md](PLAN.md)（已按 Q21-Q24 补充约定更新）
 - [x] 复述最终执行流程，用户已确认（仅要求：新建 Mermaid ER 图、尽量用 MyBatis-Plus、不截图、必须用 VO/DTO）
 - [x] 阶段 1：`erp_v2` 建库 + 65 表 + 4 视图 + 系统演示数据 + `erp/docs/ER_DIAGRAM.md` + README 骨架（2026-12-13 完成）
-- [ ] 阶段 2：系统管理后端（模块 1+2+3）
+- [x] 阶段 2：系统管理后端（模块 1+2+3）已完成（2026-12-13）
 - [ ] 阶段 3：系统管理前端
 - [ ] 阶段 4-9：基础数据 → 员工排班 → 采购 → 库存 → 生产 → 成本财务
 - [ ] 阶段 10：销售适配 + 总验收
@@ -287,3 +287,46 @@
 
 - 已按用户要求把 `application.yaml` 从 git 取消追踪（保留本地文件），本地注释旧 `erp` 行、启用 `erp_v2` 行；不新建 profile 文件。
 - 下一步：阶段 2 系统管理后端（模块 1+2+3），完成后停下等用户验收。
+
+---
+
+## 10. 阶段 2 记录（2026-12-13，系统管理后端已完成）
+
+### 10.1 依赖与配置
+
+- 新增依赖：`spring-boot-starter-validation`、`org.aspectj:aspectjweaver`（Spring Boot 4 不提供 starter-aop）、`spring-security-crypto`（BCrypt）、`mybatis-plus-jsqlparser`（分页插件）。
+- POM 增加 UTF-8 源文件编码；**编译/启动必须使用 JDK 17**（本机 `JAVA_HOME` 默认是 JDK 8，需要临时切换）。
+- `application.yaml` 已从 git 取消追踪（`.gitignore`），本地指向 `erp_v2`，旧 `erp` 行保留注释；JWT 配置：access 1800s、refresh 604800s。
+
+### 10.2 代码结构
+
+- `com.sistaaa.erp.common`：`PageResult`、`RecordIdGenerator`、`TokenHashUtil`、`MybatisMetaObjectHandler`、`MybatisPlusConfig`、`PasswordConfig`、`WebMvcConfig`。
+- `com.sistaaa.erp.security`：手写 JWT（HS256）、`LoginUser`/`LoginUserContext`、`AuthInterceptor`、`RequiresPermission`、`OperationLog` + AOP、`DataScopeHelper`。
+- `com.sistaaa.erp.system`：11 张系统表的 Entity / Mapper / Service / ServiceImpl / Controller / DTO / VO。
+- `ErpApplication` 的 `@MapperScan` 增加 `com.sistaaa.erp.system.mapper`。
+
+### 10.3 已实现接口
+
+- 认证：`/api/auth/login`、`/refresh`、`/register`、`/logout`、`/me`、`/menus`、`/change-password`。
+- 用户：分页/详情/新增/编辑/删除/启停用/审核/重置密码/角色授予预览/角色授予/用户权限微调/用户角色。
+- 角色：列表/详情/新增/编辑/删除/角色授权。
+- 权限：树查询/新增/编辑/删除。
+- 部门：树查询/新增/编辑/删除。
+- 日志：统一日志分页查询（登录、退出、授权、数据变更、非法访问）。
+
+### 10.4 实测结果
+
+- 后端 `erp-0.0.1-SNAPSHOT.jar` 在 8084 启动成功（JDK 17）。
+- `admin/admin123` 登录成功；`/me` 返回 69 个权限；`/menus` 返回 8 个根菜单。
+- 用户分页、角色、权限树、部门树、日志分页均返回 200。
+- **数据权限**：`sales_li/123456`（STAFF，data_scope=本人）查询用户列表只返回自己 1 条。
+- **接口鉴权**：`sales_li` 调用新增用户接口返回 403，并写入 `sys_operation_log`（log_type=5）。
+- **日志**：新增/编辑/删除用户、分配角色、登录/退出、非法访问均已写入 `sys_operation_log`。
+- **令牌**：refresh 刷新成功；logout 后旧 access token 访问 `/me` 返回 401。
+- **软删除**：删除测试用户后 `is_deleted=1`；测试数据已从数据库清理。
+
+### 10.5 未做 / 下一步
+
+- 前端系统管理页面未做（阶段 3）。
+- 旧业务模块（items/sales 等）尚未适配 `erp_v2` 新字段，旧接口暂不可用。
+- 下一步：阶段 3 系统管理前端（登录页、动态菜单/路由、系统管理页面、按钮权限），完成后停下等用户验收。

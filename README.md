@@ -2,7 +2,7 @@
 
 基于 Spring Boot + MyBatis-Plus + MySQL + Vue 3 + Element Plus 的 ERP 系统，覆盖任务书要求的九大模块，并保留现有销售模块作为附加模块。
 
-> 当前阶段：**阶段 1（数据库设计与初始化）已完成**；系统管理（模块 1-3）后端与前端将在后续阶段实现。
+> 当前阶段：**阶段 1（数据库）与阶段 2（系统管理后端）已完成**；阶段 3（系统管理前端）待开始。
 > 本文档按模块分节；未完成模块保留标题、内容留空。
 
 ---
@@ -23,7 +23,7 @@
 
 ### 2.1 环境
 
-- JDK 17+
+- JDK 17+（注意：本机 `JAVA_HOME` 默认可能是 JDK 8，Maven 编译/启动前需切换到 JDK 17）
 - MySQL 8.0+
 - Node.js 22+ / npm 10+
 - Maven（可使用 `erp/mvnw.cmd` 或 `erp/mvnw`）
@@ -177,7 +177,7 @@ npm run dev
 ## 15. 未完成 / 待办
 
 - [x] 阶段 1：数据库 `erp_v2`（65 表 + 4 视图）、演示数据、ER 图、README 骨架
-- [ ] 阶段 2：系统管理后端（模块 1+2+3）
+- [x] 阶段 2：系统管理后端（模块 1+2+3）
 - [ ] 阶段 3：系统管理前端
 - [ ] 阶段 4：基础数据（模块 4）
 - [ ] 阶段 5：员工与排班（模块 5）
@@ -186,3 +186,60 @@ npm run dev
 - [ ] 阶段 8：生产（模块 8）
 - [ ] 阶段 9：成本与财务（模块 9）
 - [ ] 阶段 10：销售适配 + 总验收
+
+---
+
+## 16. 阶段 2 系统管理后端 API（已实现）
+
+> 后端已启动在 `8084`；`application.yaml` 为本地文件（已 gitignore），数据源 `erp_v2`。
+
+| 方法 | 路径 | 权限码 | 说明 |
+|------|------|--------|------|
+| POST | `/api/auth/login` | 公开 | 登录，返回 access + refresh token |
+| POST | `/api/auth/refresh` | 公开 | 刷新令牌 |
+| POST | `/api/auth/register` | 公开 | 注册申请（待审核） |
+| POST | `/api/auth/logout` | 登录 | 退出并吊销令牌 |
+| GET | `/api/auth/me` | 登录 | 当前用户、角色、权限 |
+| GET | `/api/auth/menus` | 登录 | 当前用户菜单树 |
+| POST | `/api/auth/change-password` | 登录 | 修改密码 |
+| GET | `/api/system/users` | `system:user:list` | 用户分页（自动应用数据权限） |
+| GET | `/api/system/users/{id}` | `system:user:list` | 用户详情 |
+| POST | `/api/system/users` | `system:user:add` | 新增用户 |
+| PUT | `/api/system/users/{id}` | `system:user:edit` | 编辑用户 |
+| DELETE | `/api/system/users/{id}` | `system:user:delete` | 删除用户（软删除） |
+| POST | `/api/system/users/{id}/status` | `system:user:edit` | 启用/停用 |
+| POST | `/api/system/users/{id}/audit` | `system:user:audit` | 注册审核 |
+| POST | `/api/system/users/{id}/reset-password` | `system:user:resetPwd` | 管理员重置密码 |
+| POST | `/api/system/users/{id}/grant-roles/preview` | `system:user:edit` | 角色授予前的权限增量预览 |
+| POST | `/api/system/users/{id}/grant-roles` | `system:user:edit` | 角色授予 |
+| PUT | `/api/system/users/{id}/permissions` | `system:user:edit` | 用户权限微调 |
+| GET | `/api/system/users/{id}/roles` | `system:user:list` | 用户角色 |
+| GET | `/api/system/roles` | `system:role:list` | 角色列表 |
+| POST | `/api/system/roles` | `system:role:add` | 新增角色 |
+| PUT | `/api/system/roles/{id}` | `system:role:edit` | 编辑角色 |
+| DELETE | `/api/system/roles/{id}` | `system:role:delete` | 删除角色 |
+| PUT | `/api/system/roles/{id}/permissions` | `system:role:grant` | 角色权限模板 |
+| GET | `/api/system/permissions` | `system:permission:list` | 权限树 |
+| POST | `/api/system/permissions` | `system:permission:add` | 新增权限 |
+| PUT | `/api/system/permissions/{id}` | `system:permission:edit` | 编辑权限 |
+| DELETE | `/api/system/permissions/{id}` | `system:permission:delete` | 删除权限 |
+| GET | `/api/system/depts` | `system:dept:list` | 部门树 |
+| POST | `/api/system/depts` | `system:dept:add` | 新增部门 |
+| PUT | `/api/system/depts/{id}` | `system:dept:edit` | 编辑部门 |
+| DELETE | `/api/system/depts/{id}` | `system:dept:delete` | 删除部门 |
+| GET | `/api/system/logs` | `system:log:list` | 操作日志分页 |
+
+**登录示例（Git Bash）：**
+
+```bash
+curl -s -X POST http://localhost:8084/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"admin123"}'
+```
+
+**说明：**
+
+- 登录后把 `data.accessToken` 放到 `Authorization: Bearer <token>` 访问其他接口；
+- 401 表示未登录/令牌失效/已吊销；403 表示已登录但没有权限；
+- 数据权限：`admin` 全部，`sales_li` 为“本人”，因此 `sales_li` 查询用户列表只看到自己；
+- 阶段 3 将实现前端登录页、动态菜单/路由和系统管理页面。

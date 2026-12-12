@@ -11,12 +11,12 @@ import java.util.Collections;
 public class MyBatisPlusGenerator {
 
     public static void main(String[] args) {
-        // 数据库配置
-        FastAutoGenerator.create(
-                        "jdbc:mysql://localhost:3306/erp?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false",
-                        "root",
-                        "qwer"
-                )
+        // 数据库配置从环境变量读取，避免把口令提交到仓库
+        String url = System.getenv().getOrDefault("ERP_DB_URL",
+                "jdbc:mysql://localhost:3306/erp_v2?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false");
+        String username = System.getenv().getOrDefault("ERP_DB_USERNAME", "root");
+        String password = System.getenv().getOrDefault("ERP_DB_PASSWORD", "");
+        FastAutoGenerator.create(url, username, password)
                 // 全局配置
                 .globalConfig(builder -> {
                     builder.outputDir(System.getProperty("user.dir") + "/src/main/java")
