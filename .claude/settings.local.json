@@ -1,0 +1,43 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install *)",
+      "Bash(npx vite *)",
+      "Bash(curl -s http://localhost:5173)",
+      "Bash(python3 \"C:\\\\Users\\\\q1026\\\\.claude\\\\skills\\\\ui-ux-pro-max\\\\scripts\\\\search.py\" \"ERP enterprise dashboard professional data-heavy\" --design-system -p \"ERP管理系统\")",
+      "Bash(ls \"C:\\\\Users\\\\q1026\\\\.claude\\\\skills\\\\ui-ux-pro-max\\\\scripts\")",
+      "Read(//c/Users/q1026/.cc-switch/skills/ui-ux-pro-max/**)",
+      "Bash(python3 scripts/search.py \"ERP enterprise dashboard professional data heavy\" --design-system -p \"ERP管理系统\" -f markdown)",
+      "Bash(python scripts/search.py \"ERP enterprise dashboard professional data heavy\" --design-system -p \"ERP管理系统\" -f markdown)",
+      "Bash(python3 scripts/search.py \"layout responsive form table dialog\" --stack vue)",
+      "Bash(python3 scripts/search.py \"dashboard enterprise loading skeleton empty state\" --domain ux)",
+      "Bash(python3 \"C:/Users/q1026/.claude/skills/ui-ux-pro-max/scripts/search.py\" \"SaaS ERP enterprise\" --design-system -p \"ERP\")",
+      "Bash(python3 \"C:/Users/q1026/.claude/skills/ui-ux-pro-max/scripts/search.py\" \"SaaS\" --design-system)",
+      "Bash(python3 \"C:/Users/q1026/.claude/skills/ui-ux-pro-max/scripts/search.py\" \"SaaS\")",
+      "Bash(echo \"EXIT: $?\")",
+      "Bash(python3 \"C:/Users/q1026/.claude/skills/ui-ux-pro-max/scripts/search.py\" \"form input select button dialog enterprise\" --domain ux)",
+      "Bash(echo \"---EXIT:$?\")",
+      "Bash(python3 -c \"import sys; sys.path.insert\\(0, 'scripts'\\); exec\\(open\\('scripts/search.py'\\).read\\(\\)\\)\")",
+      "Bash(python3 scripts/search.py \"form\" --domain ux)",
+      "Bash(echo \"EXIT:$?\")",
+      "Bash(PYTHONIOENCODING=utf-8 python3 -c \"print\\('hello'\\)\")",
+      "Bash(python3 -c \"exit\\(0\\)\")",
+      "Bash(\"/c/Users/q1026/AppData/Local/Programs/Python/Python313/python.exe\" \"C:/Users/q1026/.claude/skills/ui-ux-pro-max/scripts/search.py\" \"form input enterprise professional\" --domain ux)",
+      "Bash(\"/c/Users/q1026/AppData/Local/Programs/Python/Python313/python.exe\" \"C:/Users/q1026/.claude/skills/ui-ux-pro-max/scripts/search.py\" \"form validation error layout spacing responsive\" --domain ux)",
+      "Bash(\"/c/Users/q1026/AppData/Local/Programs/Python/Python313/python.exe\" \"C:/Users/q1026/.claude/skills/ui-ux-pro-max/scripts/search.py\" \"SaaS ERP enterprise dashboard\" --design-system -p \"ERP System\")",
+      "Bash(\"/c/Users/q1026/AppData/Local/Programs/Python/Python313/python.exe\" \"C:/Users/q1026/.claude/skills/ui-ux-pro-max/scripts/search.py\" \"form dialog modal input select\" --stack vue)",
+      "Bash(\"/c/Users/q1026/AppData/Local/Programs/Python/Python313/python.exe\" \"C:/Users/q1026/.claude/skills/ui-ux-pro-max/scripts/search.py\" \"form style color typography spacing\" --domain style)",
+      "Bash(ls -R /c/Project/erpVue/src/ 2>/dev/null | head -100)",
+      "Bash(python3 skills/ui-ux-pro-max/scripts/search.py \"ERP dashboard sales order management clean minimal\" --design-system -p \"Sales Order\")",
+      "Bash(bun build *)",
+      "Bash(bash browse/scripts/build-node-server.sh)",
+      "Bash(bunx playwright *)",
+      "Bash(npx playwright *)",
+      "Read(//c/Users/q1026/.cache/**)",
+      "Read(//c/Users/q1026/AppData/Local/ms-playwright/**)",
+      "Bash(head -5 SKILL.md)",
+      "Bash(head -5 SKILL.md.tmpl)",
+      "Bash(bun run *)"
+    ]
+  }
+}
