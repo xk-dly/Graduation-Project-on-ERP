@@ -4,6 +4,7 @@
 > 每完成一步都会同步更新本文件。**本轮（第 1 轮）只做调研和提问，不修改任何代码文件。**
 
 - 任务来源：`C:\Project\springboot\taskList.txt`（毕业设计要求，9 大功能模块）
+- 核心文档：本笔记｜[DB_DESIGN.md](DB_DESIGN.md)（数据库设计）｜[TABLE_JUSTIFICATION.md](TABLE_JUSTIFICATION.md)（逐表必要性）｜[PLAN.md](PLAN.md)（完整实施方案）
 - 工作目录（本会话所在的 git worktree）：`C:\Project\springboot\.claude\worktrees\db-schema-requirements-4d09f7`
 - 当前分支：`claude/db-schema-requirements-4d09f7`
 - 记录日期：2026-12-13
@@ -141,12 +142,10 @@
 - [x] 第 1 轮 grilling（交付范围 / 数据库策略 / 旧代码处理 / 验收 / 文档 / 节奏）——用户已答复，见第 6 节
 - [x] 第 2 轮 grilling（系统管理边界 / 数据库设计范围 / 鉴权方式 / 数据策略 / 建表规范 / 触发器）——用户已答复，见第 6 节
 - [x] 编写 `erp_v2` 数据库设计方案草案 v0.1：见 [DB_DESIGN.md](DB_DESIGN.md)（待用户审核；尚未执行 SQL）
-- [x] 第 3 轮 Q14-Q20 已答复（B / A / A / A / 双 token / 部分确认 / A）
+- [x] 第 3 轮 Q13-Q20 全部确认（Q13=A；Q14=B；Q15=A；Q16=A；Q17=A；Q18=双 token；Q19=65 张；Q20=A）
 - [x] 编写《表清单必要性说明》并给出精简方案：见 [TABLE_JUSTIFICATION.md](TABLE_JUSTIFICATION.md)
-- [ ] Q13 `record_id` 绑定方式待确认（推荐 A：内部用 id、对外用 record_id；用户要求详细解释 A）
-- [ ] Q19 表数量方案待确认（已确认：不要一人多职、保留 BOM 明细；当前 65 张，推荐删 work_centers + purchase_order_changes → 63 张）
-- [ ] 更新 `DB_DESIGN.md` v1.0（双 token、精简表清单、Q13/Q19 结论）
-- [ ] 编写完整方案文档并交用户确认
+- [x] 更新 `DB_DESIGN.md` v1.0（65 张、Q13 A、双 token、统一日志、注册审核合并）
+- [x] 编写完整方案文档 [PLAN.md](PLAN.md)（待用户最终确认）
 - [ ] 复述最终执行流程，等待用户确认
 - [ ] （确认后）新建 `erp_v2` → 建库脚本 → 系统管理 → 其余模块按优先级推进 → 联调验证 → README
 
@@ -234,18 +233,16 @@
 
 | 编号 | 决策 | 用户选择 |
 |------|------|----------|
+| Q13 | `record_id` 绑定 | **A**：内部外键用自增 `id`，对外 API/前端使用 `record_id` |
 | Q14 | 数据权限层级 | **B**：五级模型（全部 / 本部门 / 本部门及以下 / 本人 / 自定义） |
 | Q15 | 菜单/按钮权限 | **A**：后端菜单树 + 前端动态路由 + `v-permission` + 接口注解鉴权 |
 | Q16 | 销售模块 | **A**：保留为附加模块，暂不优先开发 |
 | Q17 | 审批模型 | **A**：每种单据用 `status + audited_by/audited_at/audit_remark` 简单审批 |
 | Q18 | 登录安全 | **JWT 双 token 无感认证**，重新做一个简单版：access token 短时 + refresh token 长时 + 刷新轮换 + `sys_user_token` 表；不使用 Redis，前端 axios 401 自动刷新一次 |
-| Q19 | 表数量 | 已确认：**不要一人多职**（删 `employee_positions`）、**保留 BOM 明细分离**（保留 `bom_item`）；当前基线 **65 张**；待定 `work_centers` / `purchase_order_changes`；推荐删两项 → **63 张** |
+| Q19 | 表数量 | **65 张**：保留 `bom_item`、`work_centers`、`purchase_order_changes`、`production_equipment`、销售 3 张；删除 `employee_positions` 等 11 张 |
 | Q20 | 阶段一验收 | **A**：清单全部真实可用 |
 
-**仍未回答：**
-
-- **Q13** `record_id` 绑定方式：A 内部用 `id`、对外用 `record_id`（推荐）；B 外键也用 `record_id`；C 只有核心表加。用户要求详细解释 A（见本轮回复）。
-- **Q19** 最终选 A（65 张完整）、B（63 张精简，推荐）、还是 C（64 张中间）；`work_centers` / `purchase_order_changes` 两个待定项等用户判断。
+**本轮设计树已闭合：** Q1-Q20 全部确认。下一步：编写完整方案文档 `PLAN.md`，然后复述执行流程给用户最终确认（仍不写代码）。
 
 ---
 

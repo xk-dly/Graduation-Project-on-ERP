@@ -1,7 +1,7 @@
 # `erp_v2` 表清单必要性说明
 
 > 目的：回答“71 张表是不是太多、每张表有什么用、能不能删”的疑问。
-> 结论：**76 张 = 58 张必须（P0）+ 13 张建议（P1）+ 5 张可选（P2）**。按你已确认的“不要一人多职、保留 BOM 明细”，当前基线是 **65 张**；若删除 `work_centers` 和 `purchase_order_changes`，可降到 **63 张**（推荐）。详见第 3 节。
+> 结论：最终确认 **65 张表**（58 张必须 P0 + `bom_item` + `work_centers` + `purchase_order_changes` + `production_equipment` + 销售 3 张）。用户已确认：不要一人多职、保留 BOM 明细分离、保留工作中心与采购变更历史。详见第 3 节。
 > 相关设计见 [DB_DESIGN.md](DB_DESIGN.md)。
 
 ---
@@ -53,7 +53,7 @@
 | `bom_item` | BOM 明细（主表-明细模型） | **P0（已确认保留）** | 用户要求 BOM 明细分离；删除会导致 BOM 结构退化 |
 | `process` | 工序主数据（标准工时/设备类型） | P0 | 任务书要求“工序划分/工时定额” |
 | `process_route` | 工艺路线（顺序/工时/工作中心） | P0 | 任务书要求“工艺路线” |
-| `work_centers` | 工作中心/产能参数 | P1（待定） | 可合并进 `process` / `production_equipment`；含义见 3.2-A |
+| `work_centers` | 工作中心/产能参数 | **P1（已确认保留）** | 独立产能与成本归集单元；含义见 3.2-A |
 | `suppliers` | 供应商档案 | P0 | 核心主数据 |
 | `warehouses` | 仓库 | P0 | 核心主数据 |
 | `warehouse_locations` | 库位 | P0 | 任务书要求“仓库与库位” |
@@ -82,7 +82,7 @@
 | `purchase_requisition_items` | 申请明细 | P0 | 申请与物料 1:N 必需 |
 | `purchase_orders` | 采购订单/状态/审批 | P0 | 核心 |
 | `po_items` | 采购明细/单价/已收数量 | P0 | 订单与物料 1:N 必需 |
-| `purchase_order_changes` | 订单变更历史 | P1（待定） | 可用 `sys_operation_log` 记录变更前后；含义见 3.2-B |
+| `purchase_order_changes` | 订单变更历史 | **P1（已确认保留）** | 独立变更单/审批/版本对比；含义见 3.2-B |
 | `goods_receipts` | 到货登记/验收单 | P0 | 任务书要求“到货登记、验收” |
 | `goods_receipt_items` | 验收明细（合格/不合格） | P0 | 验收与物料 1:N 必需 |
 | `supplier_prices` | 供应商历史价格 | P0 | 任务书明确要求“历史价格记录” |
@@ -161,7 +161,7 @@
 
 ---
 
-## 3. 已确认的精简方案与两个待定项
+## 3. 已确认的精简方案（最终 65 张）
 
 ### 3.1 已确认的处理（用户已拍板）
 
@@ -205,10 +205,9 @@
 
 - 原始：76 张。
 - 已确认删除/合并：5 张 P2 + 6 张 P1（`sys_user_apply`、`sys_login_log`、`sys_authorization_log`、`employee_positions`、`import_batch_errors`、`work_order_processes`）= 11 张。
-- 已确认保留：`bom_item`（BOM 明细分离）、`production_equipment`、销售 3 张。
-- 待定：`work_centers`、`purchase_order_changes`。
+- 已确认保留：`bom_item`（BOM 明细分离）、`work_centers`、`purchase_order_changes`、`production_equipment`、销售 3 张。
 
-**当前结果：65 张（两个待定项都保留）→ 64 张（保留一个）→ 63 张（两个都删除，推荐）。**
+**最终结果：65 张。**
 
 ---
 
@@ -226,10 +225,6 @@
 
 ---
 
-## 5. 请你选择
+## 5. 最终确认
 
-- **方案 A：完整功能版 65 张**——保留 `work_centers` + `purchase_order_changes`，功能最全；
-- **方案 B（推荐）：精简版 63 张**——两个都删除：产能字段进 `process`，变更历史进 `sys_operation_log`；
-- **方案 C：中间版 64 张**——只保留其中一个（你指定保留哪个）。
-
-> 我的建议：**方案 B（63 张）**。`bom_item` 已按你的要求保留，`employee_positions` 已按你的要求删除；63 张仍覆盖任务书全部功能和现有销售页面。
+用户已确认：**保留 `work_centers` 与 `purchase_order_changes`**，最终采用 **65 张表**（方案 A）。`bom_item` 保留、`employee_positions` 删除、`record_id` 采用 Q13-A（内部外键用 `id`，对外 API 用 `record_id`）。
