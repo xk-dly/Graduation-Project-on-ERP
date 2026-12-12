@@ -141,7 +141,11 @@
 - [x] 第 1 轮 grilling（交付范围 / 数据库策略 / 旧代码处理 / 验收 / 文档 / 节奏）——用户已答复，见第 6 节
 - [x] 第 2 轮 grilling（系统管理边界 / 数据库设计范围 / 鉴权方式 / 数据策略 / 建表规范 / 触发器）——用户已答复，见第 6 节
 - [x] 编写 `erp_v2` 数据库设计方案草案 v0.1：见 [DB_DESIGN.md](DB_DESIGN.md)（待用户审核；尚未执行 SQL）
-- [ ] 第 3 轮设计点确认（record_id 绑定 / 数据权限层级 / 菜单权限 / 销售模块 / 审批模型 / 登录安全 / 表数量 / 阶段一验收）
+- [x] 第 3 轮 Q14-Q20 已答复（B / A / A / A / 双 token / 待定 / A）
+- [x] 编写《表清单必要性说明》并给出精简方案：见 [TABLE_JUSTIFICATION.md](TABLE_JUSTIFICATION.md)
+- [ ] Q13 `record_id` 绑定方式待确认（推荐 A：内部用 id、对外用 record_id）
+- [ ] Q19 表数量方案待确认（推荐 B：62 张精简版）
+- [ ] 更新 `DB_DESIGN.md` v1.0（双 token、精简表清单、Q13/Q19 结论）
 - [ ] 编写完整方案文档并交用户确认
 - [ ] 复述最终执行流程，等待用户确认
 - [ ] （确认后）新建 `erp_v2` → 建库脚本 → 系统管理 → 其余模块按优先级推进 → 联调验证 → README
@@ -185,6 +189,14 @@
 - 当前分支：`claude/db-schema-requirements-4d09f7`；远程：`origin https://github.com/xk-dly/Graduation-Project-on-ERP.git`；
 - 如后续需要回档重做，可在对应提交点回退/重建分支；推送过的提交优先用 `git revert`，未推送的本地提交可用 `git reset`。
 
+**Git 推送认证现状（2026-12-13）：**
+
+- 远程是 HTTPS；`credential.helper=manager`，`git push` 会触发 Git Credential Manager 的 GitHub OAuth（git-ecosystem），用户无法点击 Authorize。
+- 本机没有 `gh` CLI、没有 `~/.ssh` 密钥、没有 `GH_TOKEN/GITHUB_TOKEN`。
+- 已生成专用 SSH key：`~/.ssh/id_ed25519`（私钥）+ `~/.ssh/id_ed25519.pub`（公钥，ed25519）。
+- **待用户在 GitHub → Settings → SSH and GPG keys 添加公钥**；添加后把 remote 切换为 `git@github.com:xk-dly/Graduation-Project-on-ERP.git` 并推送。
+- 私钥不外传；公钥可以公开。
+
 ---
 
 ## 7. 待确认问题（grilling 清单）
@@ -215,6 +227,23 @@
 18. 菜单与按钮权限：后端返回菜单树 + 前端动态路由，还是前端静态路由按权限过滤？
 19. 销售模块去留：任务书没有“销售管理”章节，但现有客户/销售订单表与应收、生产有关，是否保留为附加模块？
 20. 模块开发优先级与时间预算；JWT 过期/刷新、密码策略、操作日志字段等细节。
+
+**第 3 轮决策（Q14-Q20，2026-12-13）：**
+
+| 编号 | 决策 | 用户选择 |
+|------|------|----------|
+| Q14 | 数据权限层级 | **B**：五级模型（全部 / 本部门 / 本部门及以下 / 本人 / 自定义） |
+| Q15 | 菜单/按钮权限 | **A**：后端菜单树 + 前端动态路由 + `v-permission` + 接口注解鉴权 |
+| Q16 | 销售模块 | **A**：保留为附加模块，暂不优先开发 |
+| Q17 | 审批模型 | **A**：每种单据用 `status + audited_by/audited_at/audit_remark` 简单审批 |
+| Q18 | 登录安全 | **JWT 双 token 无感认证**，重新做一个简单版：access token 短时 + refresh token 长时 + 刷新轮换 + `sys_user_token` 表；不使用 Redis，前端 axios 401 自动刷新一次 |
+| Q19 | 表数量 | 要求逐表说明必要性；已出 [TABLE_JUSTIFICATION.md](TABLE_JUSTIFICATION.md)，推荐 **方案 B：62 张精简版**，待用户确认 |
+| Q20 | 阶段一验收 | **A**：清单全部真实可用 |
+
+**仍未回答：**
+
+- **Q13** `record_id` 绑定方式：A 内部用 `id`、对外用 `record_id`（推荐）；B 外键也用 `record_id`；C 只有核心表加。
+- **Q19** 最终选 A（71 张完整）、B（62 张精简，推荐）、还是 C（58 张极简）。
 
 ---
 

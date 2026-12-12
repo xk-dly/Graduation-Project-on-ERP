@@ -3,6 +3,7 @@
 > **状态：待用户审核，尚未执行任何 SQL，也未修改任何代码。**
 > 本文用于回答 Q8 的顾虑：先给出“合适的数据库结构”，你审核通过后，再确认 A 方案（一次性设计九大模块完整模型）并进入实施。
 > 相关决策记录见 [NOTES.md](NOTES.md)。
+> 表数量与逐表必要性说明见 [TABLE_JUSTIFICATION.md](TABLE_JUSTIFICATION.md)（推荐精简方案 B：62 张）。
 
 ---
 
@@ -17,7 +18,7 @@
   5. 在本机 MySQL 8.0.42 实际执行 DDL 与演示数据，验证外键和查询；
   6. 每个模块开发前再评审一次该模块的表结构（阶段门禁）；
   7. git 小步提交，每个模块可独立回档。
-- **规模预估**：核心约 **71 张表**，另有 5 张可选表与 4 个统计视图；覆盖系统管理、基础数据、人事排班、采购、库存、生产、成本财务，以及现有销售模块。不会保留“无用表”。
+- **规模预估**：核心约 **71 张表**，另有 5 张可选表与 4 个统计视图；覆盖系统管理、基础数据、人事排班、采购、库存、生产、成本财务，以及现有销售模块。不会保留“无用表”。如果采用精简方案 B（见 [TABLE_JUSTIFICATION.md](TABLE_JUSTIFICATION.md)），则为 **62 张**。
 
 ---
 
@@ -461,6 +462,7 @@ CREATE TABLE sys_user_token (
   id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   token_id   CHAR(36) NOT NULL COMMENT 'JWT jti (UUID)',
   user_id    BIGINT UNSIGNED NOT NULL,
+  token_type TINYINT NOT NULL DEFAULT 1 COMMENT '1 access 2 refresh',
   token_hash CHAR(64) NOT NULL COMMENT 'SHA-256(token)',
   issued_at  DATETIME NOT NULL COMMENT '签发时间',
   expires_at DATETIME NOT NULL COMMENT '过期时间',
@@ -577,13 +579,14 @@ erDiagram
 
 ## 6. 权限与数据权限设计
 
-### 6.1 登录与令牌
+### 6.1 登录与令牌（双 token 无感认证）
 
-- 登录：`POST /api/auth/login`，BCrypt 校验；成功签发 JWT（HS256，2 小时），同时写入 `sys_user_token`。
-- JWT 载荷：`userId`、`username`、`jti`、`exp`；权限不放进 JWT，避免权限变更后旧 Token 仍生效；每次请求由拦截器查缓存/数据库。
-- 退出：`POST /api/auth/logout`，将 `sys_user_token.revoked_at` 置为当前时间；拦截器校验 Token 未吊销。
-- 登录状态校验：拦截器校验签名、过期时间、`jti` 是否已吊销、用户状态是否启用。
+- 登录：`POST /api/auth/login`，BCrypt 校验；签发 **access token**（JWT，30 分钟）和 **refresh token**（随机不透明字符串，7 天）；两者都写入 `sys_user_token`（`token_type`：1=access，2=refresh）。
+- 无感刷新：`POST /api/auth/refresh`，校验 refresh token 未过期/未吊销；**轮换**（吊销旧 access + refresh，签发新的一对）；前端 axios 收到 401 时只重试一次刷新，失败则跳登录页。
+- 退出：`POST /api/auth/logout`，吊销当前 access/refresh token；改密/管理员重置密码时吊销该用户全部 token。
+- 拦截器：校验 access token 签名、过期时间、`jti` 未吊销、用户状态启用；权限不写进 JWT，每次从缓存/数据库读取最新权限。
 - 密码：BCrypt；管理员重置为临时密码 + `must_change_password=1`；连续失败 5 次锁定 15 分钟。
+- 不使用 Redis：`sys_user_token` 一张表即可支撑刷新、退出、吊销，保持实现简单。
 
 ### 6.2 权限计算
 
@@ -709,7 +712,9 @@ erDiagram
 
 ---
 
-## 10. 需要你拍板的设计点（第 3 轮）
+## 10. 第 3 轮决策与待确认
+
+> 2026-12-13 更新：Q14=B、Q15=A、Q16=A、Q17=A、Q18=双 token 无感认证（简单版）、Q20=A；Q19 推荐方案 B（62 张，见 [TABLE_JUSTIFICATION.md](TABLE_JUSTIFICATION.md)）；**Q13（record_id 绑定方式）仍待确认**。
 
 1. **record_id 绑定方式**
    - A（推荐）：所有业务主表/明细表都有 `record_id`；内部外键用 `id`，对外 API 暴露 `record_id`；
