@@ -43,6 +43,15 @@
 | Q19 | **65 张表**：保留 `bom_item`、`work_centers`、`purchase_order_changes`、`production_equipment`、销售 3 张；删除一人多职等 11 张 |
 | Q20 | **A**：阶段一验收清单全部真实可用 |
 
+### 2.1 补充约定（2026-12-13 用户追加）
+
+| 编号 | 约定 |
+|------|------|
+| Q21 | **新建 ER 图**，不更新旧图；采用 **Mermaid Markdown**（GitHub/浏览器可直接查看），放在 `erp/docs/ER_DIAGRAM.md`，不生成无意义图片 |
+| Q22 | 尽量用 **MyBatis-Plus** 减少代码量：`ServiceImpl`、`updateById`、`lambdaQuery`、`saveBatch` 等；严格 MVC，**必须使用 VO/DTO 层** |
+| Q23 | 不做截图；浏览器演示后，在 `README.md` 用文字写清“在『某菜单 → 某页面』点击『某按钮』”的路径与操作 |
+| Q24 | 非必要不产出图片/图表，节省时间与算力 |
+
 ---
 
 ## 3. 最终数据库模型（erp_v2）
@@ -96,8 +105,8 @@ com.sistaaa.erp
 └── sales/         customer / salesOrder / soItem（附加模块）
 ```
 
-- 每个模块保持：`Controller → IService → ServiceImpl → Mapper`；DTO/VO 与 Entity 分离；
-- MyBatis-Plus Generator 生成基础骨架；复杂查询写 XML；
+- 每个模块保持：`Controller → IService → ServiceImpl → Mapper`；**DTO/VO 与 Entity 分离，必须使用 VO/DTO 层**；
+- **尽量用 MyBatis-Plus 减少样板代码**：继承 `ServiceImpl`，更新用 `updateById`，查询用 `lambdaQuery()`，批量用 `saveBatch`；复杂查询写 XML；
 - 统一：`Result<T>`、`PageResult<T>`、参数校验、全局异常、事务、逻辑删除、审计字段自动填充。
 
 ### 4.2 前端（继续使用现有 `erpVue`）
@@ -153,9 +162,9 @@ erp/src/main/resources/sql/erp_v2/
 | 阶段 | 内容 | 交付物 | 验收 |
 |------|------|--------|------|
 | **0（当前）** | 需求与设计确认 | NOTES、DB_DESIGN、TABLE_JUSTIFICATION、本方案 | 你确认本方案与 Q8-A |
-| **1** | `erp_v2` 建库 + 65 表 + 4 视图 + 系统演示数据 + ER 图 + README 骨架 | SQL 脚本、ER 图、README 骨架 | SQL 在 MySQL 8.0.42 执行通过；表数/索引/外键核对 |
+| **1** | `erp_v2` 建库 + 65 表 + 4 视图 + 系统演示数据 + 新建 Mermaid ER 图 + README 骨架 | SQL 脚本、`erp/docs/ER_DIAGRAM.md`、README 骨架 | SQL 在 MySQL 8.0.42 执行通过；表数/索引/外键核对 |
 | **2** | 系统管理后端（模块 1+2+3） | 登录/刷新/退出、用户/角色/权限/部门/授权/数据权限/日志 API | 接口联调通过；权限/数据权限用例通过 |
-| **3** | 系统管理前端 | 登录页、动态菜单/路由、系统管理页面、按钮权限 | 浏览器可演示；截图 |
+| **3** | 系统管理前端 | 登录页、动态菜单/路由、系统管理页面、按钮权限 | 浏览器可演示；README 文字记录操作路径 |
 | **4** | 基础数据（模块 4） | 物料分类/编码/物料/BOM/工序/工艺/工作中心/供应商/仓库/库位 + Excel 导入 | 页面 + API + 导入校验 |
 | **5** | 员工与排班（模块 5） | 员工/职位/班次/班组/排班/考勤/工资 + 智能排班 | 排班建议/冲突校验可演示 |
 | **6** | 采购（模块 6） | 申请审批、订单/变更、到货验收、历史价格 | 采购全流程可演示 |
@@ -235,9 +244,9 @@ erp/src/main/resources/sql/erp_v2/
 | SQL | 本机 MySQL 8.0.42 执行；`SHOW TABLES`、`information_schema` 核对表/索引/外键 |
 | 后端编译/启动 | `erp/mvnw.cmd clean package`；`mvnw spring-boot:run`（8084） |
 | 接口 | curl/Postman 覆盖登录、权限、数据权限、日志 |
-| 前端 | `npm install` + `npm run dev`；浏览器实际操作并截图 |
+| 前端 | `npm install` + `npm run dev`；浏览器实际操作；README 用文字描述页面路径与操作，不截图 |
 | 回归 | 每阶段结束跑关键接口 + 页面；旧 `erp` 库不写入 |
-| 代码规范 | 严格 MVC 分层；DTO/VO/Entity 分离；事务；参数校验；统一异常 |
+| 代码规范 | 严格 MVC 分层；DTO/VO/Entity 分离且必须使用 VO/DTO；优先 MyBatis-Plus 减少样板代码；事务；参数校验；统一异常 |
 | 安全 | 密码 BCrypt；JWT 密钥环境变量；数据库口令环境变量；不提交密钥 |
 
 ---
@@ -269,5 +278,5 @@ erp/src/main/resources/sql/erp_v2/
 
 1. **确认 Q8-A**：采用本方案 + [DB_DESIGN.md](DB_DESIGN.md) 的 65 张表完整模型；
 2. **确认本方案**：阶段划分、API 约定、README 结构、验收清单；
-3. **确认阶段 1 可以开始**：先建 `erp_v2` + 65 表 + 4 视图 + 系统演示数据 + ER 图 + README 骨架（仍不改业务代码）；
+3. **确认阶段 1 可以开始**：先建 `erp_v2` + 65 表 + 4 视图 + 系统演示数据 + 新建 `erp/docs/ER_DIAGRAM.md`（Mermaid）+ README 骨架（仍不改业务代码）；
 4. 如果同意，我会把本文件提交并推送，然后按阶段 1 开始执行；每完成一步同步 `NOTES.md`。
