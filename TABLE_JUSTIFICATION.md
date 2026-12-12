@@ -1,7 +1,7 @@
 # `erp_v2` 表清单必要性说明
 
 > 目的：回答“71 张表是不是太多、每张表有什么用、能不能删”的疑问。
-> 结论：**71 张核心表 = 58 张必须（P0）+ 13 张建议（P1）**；另有 5 张可选（P2）。如果追求精简，推荐 **62 张方案**（58 张 P0 + 销售 3 张 + 设备 1 张），删/合并其余 14 张。详见第 3 节。
+> 结论：**76 张 = 58 张必须（P0）+ 13 张建议（P1）+ 5 张可选（P2）**。按你已确认的“不要一人多职、保留 BOM 明细”，当前基线是 **65 张**；若删除 `work_centers` 和 `purchase_order_changes`，可降到 **63 张**（推荐）。详见第 3 节。
 > 相关设计见 [DB_DESIGN.md](DB_DESIGN.md)。
 
 ---
@@ -50,10 +50,10 @@
 | `units` | 计量单位与精度 | P2 | 可删，`items.unit` 用字符串 |
 | `items` | 物料主数据（原料/半成品/成品） | P0 | 核心主数据 |
 | `bom` | BOM 结构（父件/子件/用量/版本） | P0 | 任务书要求 BOM |
-| `bom_item` | BOM 明细（主表-明细模型） | P1 | 可扁平化进 `bom`（现有前端就是扁平结构） |
+| `bom_item` | BOM 明细（主表-明细模型） | **P0（已确认保留）** | 用户要求 BOM 明细分离；删除会导致 BOM 结构退化 |
 | `process` | 工序主数据（标准工时/设备类型） | P0 | 任务书要求“工序划分/工时定额” |
 | `process_route` | 工艺路线（顺序/工时/工作中心） | P0 | 任务书要求“工艺路线” |
-| `work_centers` | 工作中心/产能参数 | P1 | 可合并进 `process` 或 `production_equipment` |
+| `work_centers` | 工作中心/产能参数 | P1（待定） | 可合并进 `process` / `production_equipment`；含义见 3.2-A |
 | `suppliers` | 供应商档案 | P0 | 核心主数据 |
 | `warehouses` | 仓库 | P0 | 核心主数据 |
 | `warehouse_locations` | 库位 | P0 | 任务书要求“仓库与库位” |
@@ -64,7 +64,7 @@
 |----|------|------|----------------|
 | `employees` | 员工档案（部门/职位/薪级/工作范围） | P0 | 核心 |
 | `positions` | 职位/岗位主数据（薪级/基础工时单价） | P0 | 任务书要求“职位设置” |
-| `employee_positions` | 员工任职（一人多职） | P1 | 可简化为 `employees.position_id`；任务书未强制一人多职 |
+| `employee_positions` | 员工任职（一人多职） | **已确认删除** | 用户不需要一人多职；改为 `employees.position_id` |
 | `shifts` | 班次时间 | P0 | 任务书要求“班次设置” |
 | `teams` | 班组 | P0 | 任务书要求“班组划分” |
 | `team_members` | 班组成员 | P0 | 班组与员工 1:N 必需 |
@@ -82,7 +82,7 @@
 | `purchase_requisition_items` | 申请明细 | P0 | 申请与物料 1:N 必需 |
 | `purchase_orders` | 采购订单/状态/审批 | P0 | 核心 |
 | `po_items` | 采购明细/单价/已收数量 | P0 | 订单与物料 1:N 必需 |
-| `purchase_order_changes` | 订单变更历史 | P1 | 可用 `sys_operation_log` 记录变更前后 |
+| `purchase_order_changes` | 订单变更历史 | P1（待定） | 可用 `sys_operation_log` 记录变更前后；含义见 3.2-B |
 | `goods_receipts` | 到货登记/验收单 | P0 | 任务书要求“到货登记、验收” |
 | `goods_receipt_items` | 验收明细（合格/不合格） | P0 | 验收与物料 1:N 必需 |
 | `supplier_prices` | 供应商历史价格 | P0 | 任务书明确要求“历史价格记录” |
@@ -161,33 +161,54 @@
 
 ---
 
-## 3. 精简方案：76 → 62 张（推荐）
+## 3. 已确认的精简方案与两个待定项
 
-如果觉得 71 张核心表维护麻烦，可以按下面 14 项做“合并/扁平化”，得到 **62 张**：
+### 3.1 已确认的处理（用户已拍板）
 
-| # | 处理 | 删除/合并的表 | 替代方案 | 影响 |
-|---|------|----------------|----------|------|
-| 1 | 删 P2 | `sys_config` | 参数放 `application.yaml`/环境变量 | 无 |
-| 2 | 删 P2 | `units` | `items.unit` 字符串 | 无 |
-| 3 | 删 P2 | `leave_records` | 考勤状态 + 备注 | 请假统计弱化 |
-| 4 | 删 P2 | `inventory_cost_snapshots` | 按需查询/重算 | 期末快照需重算 |
-| 5 | 删 P2 | `financial_report_snapshots` | 按需聚合 | 报表需实时算 |
-| 6 | 合并日志 | `sys_login_log` | 并入 `sys_operation_log`（`log_type=登录`） | 日志查询需按类型过滤 |
-| 7 | 合并日志 | `sys_authorization_log` | 并入 `sys_operation_log`（`log_type=授权`） | 同上 |
-| 8 | 合并错误 | `import_batch_errors` | `import_batches.error_detail JSON` | 错误明细查询弱化 |
-| 9 | 合并产能 | `work_centers` | 产能字段并入 `process` / `production_equipment` | 工作中心独立管理弱化 |
-| 10 | 删除派生 | `work_order_processes` | 由 `production_reports` 按工序聚合 | 进度查询走聚合 |
-| 11 | 删除变更表 | `purchase_order_changes` | 用 `sys_operation_log` 记录变更前后 | 变更历史查询弱化 |
-| 12 | 扁平化 BOM | `bom_item` | 并入扁平 `bom`（父件/子件/用量/版本） | BOM 版本管理弱化，但贴合现有前端 |
-| 13 | 简化工种 | `employee_positions` | `employees.position_id`（单主职） | 一人多职不支持 |
-| 14 | 合并申请 | `sys_user_apply` | `sys_user.status=待审核/拒绝` + 审核字段 | 申请历史弱化 |
+| 处理 | 表 | 替代方案 | 影响 |
+|------|----|----------|------|
+| 删 P2 | `sys_config`、`units`、`leave_records`、`inventory_cost_snapshots`、`financial_report_snapshots` | 配置文件 / 字符串字段 / 考勤状态 / 按需重算 | 无核心功能影响 |
+| 合并日志 | `sys_login_log`、`sys_authorization_log` | 并入 `sys_operation_log`（`log_type` 区分） | 日志按类型过滤 |
+| 合并导入错误 | `import_batch_errors` | `import_batches.error_detail JSON` | 错误明细查询弱化 |
+| 合并申请 | `sys_user_apply` | `sys_user.status=待审核/拒绝` + 审核字段 | 申请历史弱化 |
+| 删除一人多职 | `employee_positions` | `employees.position_id`（单主职） | **用户确认不需要一人多职** |
+| 删除派生进度 | `work_order_processes` | 由 `production_reports` 按工序聚合 | 进度查询走聚合 |
+| **保留 BOM 明细** | `bom_item` | 保留 `bom` + `bom_item` 主表明细结构 | **用户确认需要 BOM 明细分离** |
 
-**精简后 = 62 张：**
-- 58 张 P0
-- 销售 3 张（Q16=A 保留）
-- `production_equipment` 1 张（现有设备页保留）
+### 3.2 两个待你判断的概念
 
-> 注意：这 14 项都不会导致任务书功能消失，只是把“独立表”降级为“字段/JSON/日志/聚合”。如果老师要求一人多职、BOM 版本、工作中心独立管理，则不要做第 9/10/12/13 项。
+#### A. 工作中心独立管理（`work_centers`）
+
+**它是什么：** 工作中心是“产能与成本的归集单元”，例如“数控车间 A 线”“组装车间 B 线”。一张工作中心通常绑定：车间/产线名称、每天可用工时、机器工时费率、可能还有班组和设备列表。
+
+**“独立管理”意味着：** 有一张 `work_centers` 表和对应维护页面；工序/工艺路线/报工可以引用工作中心；系统能按工作中心统计产能利用率、排班可用工时、分摊制造费用。
+
+**不独立管理的替代：** 把 `work_center_name`、`capacity_per_day`、`machine_hour_rate` 作为字段放在 `process`（工序）或 `production_equipment`（设备）上。这样也能记录“某工序在某产线”的产能，但不能单独维护工作中心列表，也不能按工作中心汇总。
+
+**和任务书的关系：** 4.3 要求“工序划分、工时定额与产能参数维护”；5.3 智能排班要“依据生产工单、工时定额与人员可用工时”。如果产能参数放在 `process` 上，已经能完成任务书；如果要做“按产线/车间统计产能利用率、按工作中心分摊制造费用”，才需要独立表。
+
+**建议：** 如果毕业设计重点是排班/成本，保留；如果只要求基本功能，删除，把产能字段放 `process`。
+
+#### B. 采购订单变更独立历史（`purchase_order_changes`）
+
+**它是什么：** 每次修改采购订单（数量、单价、交期、供应商）时，记录一条变更记录：变更单号、变更类型、变更前 JSON、变更后 JSON、变更原因、操作人、时间、审批状态。
+
+**“独立历史”意味着：** 可以按订单查询“第 1 次变更把单价从 10 改成 12，第 2 次把交期从 3/1 改成 3/15”，有变更单号和审批记录，适合审计/对账。
+
+**不独立管理的替代：** 在 `sys_operation_log` 里记录“修改采购订单”+ 请求参数/变更前后 JSON。也能追溯，但日志是通用的，查询“某订单的所有变更”不如专用表直观，且日志可能被清理/分页。
+
+**和任务书的关系：** 6.2 要求“采购订单：下单、变更与订单状态跟踪”。如果“变更”只是编辑订单并记录日志，用 `sys_operation_log` 就够；如果要求变更单、变更审批、版本对比，则保留专用表。
+
+**建议：** 如果毕业设计想体现“变更管理”，保留；否则删除，用操作日志。
+
+### 3.3 当前表数
+
+- 原始：76 张。
+- 已确认删除/合并：5 张 P2 + 6 张 P1（`sys_user_apply`、`sys_login_log`、`sys_authorization_log`、`employee_positions`、`import_batch_errors`、`work_order_processes`）= 11 张。
+- 已确认保留：`bom_item`（BOM 明细分离）、`production_equipment`、销售 3 张。
+- 待定：`work_centers`、`purchase_order_changes`。
+
+**当前结果：65 张（两个待定项都保留）→ 64 张（保留一个）→ 63 张（两个都删除，推荐）。**
 
 ---
 
@@ -207,8 +228,8 @@
 
 ## 5. 请你选择
 
-- **方案 A：完整版 71 张**（58 P0 + 13 P1）——功能最全，表最多；
-- **方案 B（推荐）：精简版 62 张**——删 5 张 P2 + 合并/扁平化 9 张 P1，保留销售 3 张与设备 1 张；
-- **方案 C：极简版 58 张**——只保留 P0，不保留销售/设备，部分功能弱化（与 Q16=A 冲突，不推荐）。
+- **方案 A：完整功能版 65 张**——保留 `work_centers` + `purchase_order_changes`，功能最全；
+- **方案 B（推荐）：精简版 63 张**——两个都删除：产能字段进 `process`，变更历史进 `sys_operation_log`；
+- **方案 C：中间版 64 张**——只保留其中一个（你指定保留哪个）。
 
-> 我的建议：**方案 B**。它保留了任务书全部功能和现有销售页面，同时把表数从 71 降到 62；维护量主要来自业务代码，而不是表数量。
+> 我的建议：**方案 B（63 张）**。`bom_item` 已按你的要求保留，`employee_positions` 已按你的要求删除；63 张仍覆盖任务书全部功能和现有销售页面。

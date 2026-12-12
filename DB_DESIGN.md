@@ -88,6 +88,8 @@
 
 ## 3. 全模块表清单（草案）
 
+> **2026-12-13 更新**：用户已确认**不要一人多职**（`employee_positions` 删除，改用 `employees.position_id`），**保留 BOM 明细分离**（`bom_item` 保留）；`work_centers` / `purchase_order_changes` 待定。最终表清单以 [TABLE_JUSTIFICATION.md](TABLE_JUSTIFICATION.md) 为准。
+
 > “核心”= 任务书要求或必要支撑；“可选”= 质量增强，可在实施时裁剪。
 
 ### 3.1 系统管理（15 张）
@@ -714,7 +716,7 @@ erDiagram
 
 ## 10. 第 3 轮决策与待确认
 
-> 2026-12-13 更新：Q14=B、Q15=A、Q16=A、Q17=A、Q18=双 token 无感认证（简单版）、Q20=A；Q19 推荐方案 B（62 张，见 [TABLE_JUSTIFICATION.md](TABLE_JUSTIFICATION.md)）；**Q13（record_id 绑定方式）仍待确认**。
+> 2026-12-13 更新：Q14=B、Q15=A、Q16=A、Q17=A、Q18=双 token 无感认证（简单版）、Q20=A；Q19 已确认“不要一人多职、保留 BOM 明细”，当前基线 **65 张**；`work_centers` 与 `purchase_order_changes` 待定（删两项→**63 张**）；**Q13（record_id 绑定方式）待确认**。
 
 1. **record_id 绑定方式**
    - A（推荐）：所有业务主表/明细表都有 `record_id`；内部外键用 `id`，对外 API 暴露 `record_id`；
