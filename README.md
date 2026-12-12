@@ -50,7 +50,7 @@
 21_seed_demo.sql
 ```
 
-3. 数据库连接信息通过环境变量或 `application.yaml` 配置，**不要把真实口令提交到仓库**。
+3. `application.yaml` 已从 git 取消追踪（写入 `.gitignore`），本地可明文配置；当前 `url` 已指向 `erp_v2`，旧 `erp` 行保留为注释。
 
 ### 2.3 启动后端
 

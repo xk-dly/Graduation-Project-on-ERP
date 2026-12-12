@@ -37,7 +37,7 @@
 |------|-------------|
 | `C:\Project\springboot\taskList.txt` | 毕业设计要求全文，9 大模块：系统管理、用户与角色、权限管理、基础数据、员工与排班、采购、库存、生产、成本与财务。 |
 | `erp/pom.xml` | Spring Boot 4.0.5 + MyBatis-Plus 3.5.16；无安全框架、无校验框架；含代码生成器依赖。 |
-| `erp/src/main/resources/application.yaml` | 端口 8084；MySQL `erp` 库；明文数据库口令；MyBatis 下划线转驼峰、SQL 控制台打印。 |
+| `erp/src/main/resources/application.yaml` | 端口 8084；**已从 git 取消追踪**（`.gitignore`）；本地配置已指向 `erp_v2`（旧 `erp` 行注释保留）；MyBatis 下划线转驼峰、SQL 控制台打印。 |
 | `erp/src/main/resources/sql/Create.sql` | **当前在建库脚本**，26 张表（见第 3 节）。 |
 | `erp/src/main/resources/sql/Create_erp.sql` | 另一版**全部注释掉的旧草案**，字段名/命名体系与 Create.sql 完全不同，易混淆。 |
 | `erp/src/main/resources/sql/data.sql` | 演示数据；用户密码明文 `123456`；`permission` 表实际写入的是 `role:admin` 等角色代码。 |
@@ -256,6 +256,7 @@
 | Q22 | 尽量用 **MyBatis-Plus** 减少代码量（`ServiceImpl`、`updateById`、`lambdaQuery`、`saveBatch`）；严格 MVC，**必须使用 VO/DTO 层** |
 | Q23 | 不截图；浏览器演示后，在 `README.md` 用文字写清“在『某菜单 → 某页面』点击『某按钮』”的操作路径 |
 | Q24 | 非必要不产出图片/图表，节省时间与算力 |
+| Q25 | `application.yaml` 允许明文；**从 git 取消追踪**（写入 `.gitignore`）；本地注释旧 `erp` 行、新增 `erp_v2` 行；不新建 profile 文件 |
 
 ---
 
@@ -284,6 +285,5 @@
 
 ### 9.3 未做 / 下一步
 
-- 未切换 `application.yaml` 数据源（仍在旧 `erp` 库）；阶段 2 切换为 `erp_v2`。
-- 未写任何 Java / 前端业务代码。
+- 已按用户要求把 `application.yaml` 从 git 取消追踪（保留本地文件），本地注释旧 `erp` 行、启用 `erp_v2` 行；不新建 profile 文件。
 - 下一步：阶段 2 系统管理后端（模块 1+2+3），完成后停下等用户验收。

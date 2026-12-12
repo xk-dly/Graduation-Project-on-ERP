@@ -88,7 +88,7 @@
 
 ### 4.1 后端（继续使用现有 `erp` 工程）
 
-- **数据源**：新增 `application-erpv2.yaml`（或 `application-dev.yaml`），指向 `erp_v2`；默认启动使用该 profile；旧 `erp` 库不再写入；
+- **数据源**：直接修改本地 `application.yaml`（已从 git 取消追踪并写入 `.gitignore`）：注释旧 `erp` 的 `url` 行，新增 `erp_v2` 的 `url` 行；不新建 profile 文件；旧 `erp` 库不再写入；
 - **包结构**（按模块分包，保持现有 MVC）：
 
 ```
