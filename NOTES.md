@@ -1,0 +1,230 @@
+# ERP 毕业设计项目 · Claude 工作笔记
+
+> 本文件是 Claude 在本任务中的工作笔记：记录读过的文件、理解、现状、缺口、待确认问题与执行进度。
+> 每完成一步都会同步更新本文件。**本轮（第 1 轮）只做调研和提问，不修改任何代码文件。**
+
+- 任务来源：`C:\Project\springboot\taskList.txt`（毕业设计要求，9 大功能模块）
+- 工作目录（本会话所在的 git worktree）：`C:\Project\springboot\.claude\worktrees\db-schema-requirements-4d09f7`
+- 当前分支：`claude/db-schema-requirements-4d09f7`
+- 记录日期：2026-12-13
+
+---
+
+## 1. 项目组成
+
+| 目录 | 内容 | 用途 |
+|------|------|------|
+| `erp/` | Spring Boot 后端（Java 17） | 提供 `/api/**` REST 接口，MyBatis-Plus 访问 MySQL |
+| `erpVue/` | Vue3 前端（Vite） | Element Plus + axios，开发时把 `/api` 代理到 `localhost:8084` |
+| `design-system/` | 设计规范 | `erp-sales-orders/MASTER.md`，主要约束销售订单页面的视觉风格 |
+| `taskList.txt` | 毕业设计任务书 | 9 大模块的功能验收标准（主路径下，不在 worktree 内） |
+
+### 技术栈（实际版本）
+
+- 后端：Spring Boot **4.0.5**、Java 17、MyBatis-Plus **3.5.16**（`mybatis-plus-spring-boot4-starter`）、MySQL 8、Lombok；**没有** Spring Security / JWT / 参数校验 / Swagger 依赖。
+- 前端：Vue **3.5**、Vite **8**、Vue Router **5**、Pinia 3、Element Plus **2.13**、axios 1.15、echarts 6、xlsx。
+- 数据库连接：`erp` 库，`localhost:3306`，账号 `root/****`（口令已脱敏；实际值见本机 `application.yaml`）。
+- 后端端口 `8084`；前端通过 `vite.config.js` 的 proxy 转发 `/api`。
+
+---
+
+## 2. 已读文件清单（按读取顺序）
+
+### 2.1 任务与配置
+
+| 文件 | 用途 / 结论 |
+|------|-------------|
+| `C:\Project\springboot\taskList.txt` | 毕业设计要求全文，9 大模块：系统管理、用户与角色、权限管理、基础数据、员工与排班、采购、库存、生产、成本与财务。 |
+| `erp/pom.xml` | Spring Boot 4.0.5 + MyBatis-Plus 3.5.16；无安全框架、无校验框架；含代码生成器依赖。 |
+| `erp/src/main/resources/application.yaml` | 端口 8084；MySQL `erp` 库；明文数据库口令；MyBatis 下划线转驼峰、SQL 控制台打印。 |
+| `erp/src/main/resources/sql/Create.sql` | **当前在建库脚本**，26 张表（见第 3 节）。 |
+| `erp/src/main/resources/sql/Create_erp.sql` | 另一版**全部注释掉的旧草案**，字段名/命名体系与 Create.sql 完全不同，易混淆。 |
+| `erp/src/main/resources/sql/data.sql` | 演示数据；用户密码明文 `123456`；`permission` 表实际写入的是 `role:admin` 等角色代码。 |
+| `erp/src/main/resources/sql/test.sql` | 手工联调 SQL，包含 BOM 五表联查、销售订单五表联查等。 |
+
+### 2.2 后端代码
+
+| 文件/目录 | 用途 / 结论 |
+|-----------|-------------|
+| `com/sistaaa/erp/ErpApplication.java` | 启动类。 |
+| `controller/*Controller.java`（25 个） | 基本是 MyBatis-Plus 生成的标准 CRUD：`/get`、`/add`、`/update`、`/delete/{id}`。**没有业务逻辑、没有分页、没有鉴权**。 |
+| `UsersController.java` | **空控制器**（只有 `@RequestMapping("/api/user")` 和一个未使用的 service 字段），没有 `/get` 等接口；但前端 `api/user.ts` 正在调用 `/user/get`。 |
+| `HomeController.java` | 空控制器。 |
+| `entity/*.java`（26 个） | 与 Create.sql 表一一对应；部分命名不规范（如 `Bom.updated_at` 字段是下划线命名）。 |
+| `service/impl/*.java`（26 个） | 基本只有 `findAll/add/update/delete` 的简单转发，无事务、无业务校验。 |
+| `mapper/*.java` + `resources/mapper/*.xml` | 25 个 Mapper；部分复杂查询（BOM、销售订单）写在 XML 中。 |
+| `utils/Result.java` | 统一返回 `{code,msg,data}`，成功 code=200。 |
+| `handler/GlobalExceptionHandler.java` | 全局异常转 `Result.fail`；没有日志记录。 |
+| `utils/MyBatisPlusGenerator.java` | MyBatis-Plus 代码生成器。 |
+| `dto/`、`vo/` | 少量 DTO/VO（销售、用户、BOM、订单明细）。 |
+| `entity/BomMaterial.java`、`vo/BomVO.java`、`vo/itemPE.java` | BOM 展示用 VO/临时实体。 |
+
+### 2.2.1 环境实测与补充发现（2026-12-13）
+
+| 项目 | 实测结果 |
+|------|----------|
+| MySQL | 本机 `MySQL 8.0.42` 可用，`root/****` 可连接；**`erp` 库存在且已有演示数据**（26 张表，users=4、items=18、sales_orders=6 等；warehouses/po_items/order_costs 等为空表） |
+| 其它库 | 另有 `sistaaa_erp` 库（sys_user/sys_role/sys_permission 等 10 张表），是另一套简单 RBAC 结构，与当前 `erp` 库不同，可能是旧版本/参考资料 |
+| Java | 本机 Java **22.0.2**（项目 target 17，可编译） |
+| Maven | `mvn` 未加入 PATH，但项目自带 `erp/mvnw`、`mvnw.cmd`，可用 wrapper |
+| Node | `v22.16.0`、`npm 10.9.2`；`erpVue/node_modules` **尚未安装** |
+| 已有设计文档 | `erp/ERP系统ER图.drawio` + `erp/ERP系统ER图.png`，图中标注了“触发器：自动创建生产请求 / 记录生产消耗 / 自动填库存”等设想，但 SQL 中尚未实现触发器 |
+
+### 2.3 前端代码
+
+| 文件/目录 | 用途 / 结论 |
+|-----------|-------------|
+| `vite.config.js` | 开发代理 `/api` → `http://localhost:8084`。 |
+| `src/main.js` / `App.vue` | 仅挂载 Pinia、Router、Element Plus；**无登录态初始化**。 |
+| `src/router/index.js` | 静态路由，**无登录页、无路由守卫、无按权限动态路由**。 |
+| `src/layout/Layout.vue` | 侧边栏菜单**硬编码**，没有按权限过滤；底部写死“管理员”。 |
+| `src/utils/request.ts`、`request.js` | axios 封装；token 请求拦截器被注释掉；响应统一解包 `{code,data,msg}`。存在 `.js` / `.ts` 两份重复文件。 |
+| `src/api/*.ts`（25 个）+ `api/index.ts` | 与后端表一一对应的 CRUD API。 |
+| `src/views/User.vue` | 用户管理页；调用不存在的 `/user/get`；新增/保存是 `// 模拟保存`。 |
+| `src/views/system/permissions.vue` | 只做 `permission` 表的普通 CRUD，没有角色/授权/权限树。 |
+| `src/views/**`（约 25 个业务页） | 多数只有 20–100 行，属于**占位/展示页**；`product/bom.vue`(1057 行)、`sales/sales.vue`(1261 行) 是仅有的两个完整页面。 |
+| `src/components/*` | AppTable / AppHeader / FormDialog / EmptyState 等通用组件。 |
+| `design-system/erp-sales-orders/MASTER.md` | 销售订单页设计规范（颜色、字体、间距等），与数据库改造无直接关系。 |
+
+---
+
+## 3. 当前数据库结构（Create.sql，26 张表）
+
+| 模块 | 表 | 说明 |
+|------|----|------|
+| 用户/权限 | `users`、`permission`、`employees`、`positions`、`user_log` | `permission` 实际是“角色”表；无角色-用户、角色-权限关联 |
+| 人事 | `employee_attendance`、`salary` | 只有打卡与工资单，无班次/班组/排班 |
+| 物料/库存 | `items`、`warehouses`、`inventory`、`stock_movements` | 无库位、安全库存、批次、盘点；`inventory_cost` 被注释 |
+| 采购 | `suppliers`、`purchase_orders`、`po_items` | 无采购申请/审批、到货验收、历史价格表 |
+| 销售 | `customers`、`sales_orders`、`so_items` | 相对完整 |
+| 生产 | `work_orders`、`wo_items`、`production_equipment`、`bom`、`production_log`、`production_reports` | BOM 的 `pe_id` 外键指向“设备表”，把设备当工艺/工序；无工序、工艺路线、工时定额 |
+| 财务 | `receivables`、`payables`、`order_costs` | 无收支流水、成本分摊、库存价值；`order_costs.order_id` 外键固定指向销售订单，却允许 `order_type=采购`（设计矛盾） |
+
+### 已发现的数据库问题（初版清单）
+
+1. **权限体系缺失/错位**：没有 `role`、`user_role`、`role_permission`、菜单/按钮权限树、部门表；`permission` 表存的是角色代码；没有数据权限范围字段；没有“可授予权限不高于自身”的层级字段；授权记录缺失。
+2. **用户体系不完整**：密码明文；无注册/审核状态；无密码重置标记；无部门归属（员工表用字符串 `department`）；无登录/退出/改密接口。
+3. **BOM/工艺语义错误**：`bom.pe_id → production_equipment.equipment_id`，设备表被当作工艺表；缺少工序表、工艺路线表、工时定额/产能参数表。
+4. **库存能力不足**：无库位、安全库存/预警、批次、盘点单及盘点明细；`inventory.quantity` 是 `INT`，而 BOM 用量/计量单位允许小数（`DECIMAL`）。
+5. **采购流程缺失**：无采购申请与审批、到货登记/验收单；无按“物料+供应商”记录历次价格的历史价格表（任务书明确要求）。
+6. **生产流程缺失**：工单未关联销售订单；无工序级报工/良品废品/实际工时归集（`production_log` 只是员工生产记录）；无领料出库单、完工入库单；无工单进度/产量统计视图或表。
+7. **成本财务缺失/矛盾**：`order_costs` 同时承载销售/采购但外键只指向销售订单；缺材料均价/价格历史、人工工时单价、制造费用分摊、库存价值、收支流水。
+8. **人事排班缺失**：无班次、班组、排班表（含冲突校验所需的约束）；考勤无请假/加班/实际工时；薪资结构不足以支撑“按工时单价核算人工成本”。
+9. **通用规范问题**：无软删除/乐观锁；外键 `ON DELETE CASCADE` 对业务流水过于激进；部分表缺 `updated_at`；操作人字段指向 `employees` 而非登录用户；索引（如 `reference_id`）不全；表/字段命名风格不统一；两套建库脚本并存。
+
+---
+
+## 4. 与 taskList 的差距矩阵（初判）
+
+| 任务书模块 | 现有实现 | 差距 |
+|-----------|----------|------|
+| 1 系统管理（登录/退出/改密/重置/操作日志） | 仅 `users`、`user_log` 表 | 无登录、无权限拦截、无改密/重置、日志未真正记录 |
+| 2 用户与角色（增删改查、注册审核、启停用、部门、角色模板、多角色、权限增量） | 仅用户基础 CRUD 表 | 角色、用户角色、部门、审核、授权模板/增量全部缺失 |
+| 3 权限管理（菜单/按钮、动态路由、数据权限、授权边界、接口鉴权） | 单张 `permission` | 基本全部缺失 |
+| 4 基础数据（物料分类/编码、BOM/工艺路线、供应商/仓库库位、工序/工时定额、Excel 导入） | 物料/BOM/供应商/仓库基础表 | 分类、编码规则、工序/工时、库位、Excel 导入缺失；BOM 工艺字段错误 |
+| 5 员工与排班（员工/职位、班次班组、智能排班、出勤工时） | 员工、任职、打卡、工资 | 职位薪级/工作范围、班次、班组、排班、实际工时均缺失 |
+| 6 采购（申请审批、订单、到货入库、历史价格） | 采购订单+明细 | 申请审批、到货验收、历史价格缺失 |
+| 7 库存（入库、出库、盘点、查询预警） | 库存+流水 | 盘点、预警、安全库存、库位缺失；出入库单据缺失 |
+| 8 生产（工单、BOM 展开领料、报工、完工入库、统计） | 工单+明细+设备+生产记录 | 工序报工、领料/完工单据、统计缺失 |
+| 9 成本财务（材料/人工/制造费用、单位/订单成本、库存价值与毛利、收支流水报表） | 应收/应付/订单成本 | 大部分缺失，且现有 `order_costs` 设计矛盾 |
+
+---
+
+## 5. 本轮进度
+
+- [x] 读取 taskList.txt
+- [x] 梳理前后端目录与依赖
+- [x] 阅读建库/数据脚本
+- [x] 抽样阅读后端 Controller/Service/Entity/Mapper
+- [x] 抽样阅读前端路由、请求封装、代表性页面
+- [x] 形成数据库问题与需求差距初判
+- [x] 第 1 轮 grilling（交付范围 / 数据库策略 / 旧代码处理 / 验收 / 文档 / 节奏）——用户已答复，见第 6 节
+- [x] 第 2 轮 grilling（系统管理边界 / 数据库设计范围 / 鉴权方式 / 数据策略 / 建表规范 / 触发器）——用户已答复，见第 6 节
+- [x] 编写 `erp_v2` 数据库设计方案草案 v0.1：见 [DB_DESIGN.md](DB_DESIGN.md)（待用户审核；尚未执行 SQL）
+- [ ] 第 3 轮设计点确认（record_id 绑定 / 数据权限层级 / 菜单权限 / 销售模块 / 审批模型 / 登录安全 / 表数量 / 阶段一验收）
+- [ ] 编写完整方案文档并交用户确认
+- [ ] 复述最终执行流程，等待用户确认
+- [ ] （确认后）新建 `erp_v2` → 建库脚本 → 系统管理 → 其余模块按优先级推进 → 联调验证 → README
+
+**本轮约束：不修改任何代码文件，只创建/更新本笔记。**
+
+---
+
+## 6. 用户已确认的需求决策（第 1 轮，2026-12-13）
+
+| 编号 | 决策 | 用户选择 |
+|------|------|----------|
+| Q1 | 最终交付范围 | **D**：先做“数据库 + 系统管理”，其余模块视时间再定（不追求一次做完九大模块） |
+| Q2 | 数据库改造策略 | **C**：新建 `erp_v2` 库并行，逐步迁移，不直接覆盖旧 `erp` 库 |
+| Q3 | 旧表与旧代码处理 | **A**：允许删除无用表、重命名字段、合并/替换表，并同步修改后端与前端 |
+| Q4 | 验收环境 | **A**：需要在本机实际建库、启动后端和前端、逐模块联调 |
+| Q5 | 文档交付物 | **A（简化）**：只做 `README.md`；每个模块都要有介绍；未完成的模块留空 |
+| Q6 | 推进节奏 | **先 C 再 A**：先出完整方案文档并确认，再按阶段实施、每阶段停下确认 |
+
+**由此确定的当前工作方式：**
+
+1. 先把“完整方案文档”写清楚（含数据库目标模型、系统管理范围、阶段计划、README 结构），交用户确认；
+2. 确认后再动工，第一阶段为“数据库 + 系统管理”；
+3. 每完成一步同步本笔记，并在阶段节点向用户汇报；
+4. 最终交付以根目录 `README.md` 为模块说明文档，未完成模块保留章节但内容留空。
+
+**第 2 轮决策（Q7-Q12，2026-12-13）：**
+
+| 编号 | 决策 | 用户选择 |
+|------|------|----------|
+| Q7 | 系统管理阶段边界 | **B**：模块 1+2+3 全做（登录/密码/日志 + 用户/角色/授权 + 权限项/数据权限/接口鉴权） |
+| Q8 | 数据库设计范围 | 倾向 **A**（一次性设计九大模块完整模型），但要求先看到合格的数据库结构再确认 |
+| Q9 | 鉴权实现方式 | **B**：自研 JWT + 拦截器 + AOP 操作日志，不引入 Spring Security |
+| Q10 | `erp_v2` 数据策略 | **A**：重新生成演示数据；旧 `erp` 库保持不动 |
+| Q11 | 数据库规范 | **A**：BIGINT 自增主键 + 审计字段 + 主数据软删除 + 系统表 `sys_*`；另加 `record_id`（MD5(名称+创建时间)）作为业务唯一标识，绝大部分场景绑定它 |
+| Q12 | 自动化逻辑位置 | 严格沿用现有 MVC：Service 接口 + impl；自动化优先放 Spring Service 层，只有不方便时才退到 MySQL 触发器 |
+
+**Git 工作方式（用户已授权）：**
+
+- 每完成一个小模块/小进度，使用 `git add` + `git commit` + `git push` 存档；
+- 当前分支：`claude/db-schema-requirements-4d09f7`；远程：`origin https://github.com/xk-dly/Graduation-Project-on-ERP.git`；
+- 如后续需要回档重做，可在对应提交点回退/重建分支；推送过的提交优先用 `git revert`，未推送的本地提交可用 `git reset`。
+
+---
+
+## 7. 待确认问题（grilling 清单）
+
+1. 任务范围：只做“数据库结构优化 + SQL 脚本”，还是要把 9 大模块的后端接口和前端页面全部补齐到可演示？
+2. 数据库改造方式：推倒重建（DROP + CREATE + 重新生成实体）还是增量 ALTER 迁移？旧数据/旧演示数据是否保留？
+3. 是否允许删除/重构现有表与字段（前端现有页面可能因此需要同步改）？`Create_erp.sql` 旧草案是否清理？
+4. 鉴权方案：是否实现完整登录/JWT（或 Session）/Spring Security？还是只做“能演示”的简化鉴权？
+5. 数据权限“按部门/按本人”是否要求真正落地到每个查询，还是先建表 + 关键接口示例？
+6. 交付物是否包含：数据库设计说明书、ER 图、数据字典、初始化脚本、演示数据、API 文档？
+7. 优先级与里程碑：按模块推进的顺序？本轮确认后先做哪一块？
+8. 验收环境：是否需要我在本机实际建库/启动后端/前端验证？MySQL 是否可用、库是否可清空？
+9. 命名/规范偏好：主键统一 BIGINT？是否引入软删除、乐观锁、审计字段？金额/数量精度标准？
+10. 笔记文件位置：当前会话在 git worktree 中，笔记已放在 worktree 根目录 `NOTES.md`；是否需要同时复制到 `C:\Project\springboot\NOTES.md`？
+
+**第 2 轮（进行中，依赖第 1 轮已确认的 D/C/A/A/A/C）：**
+
+11. 系统管理阶段的边界：只做任务书模块 1（登录/退出/改密/重置/操作日志），还是把模块 1+2+3（用户、角色、权限、数据权限、接口鉴权）一起做完？
+12. 数据库设计范围：现在一次性设计好九大模块的完整目标模型（SQL 全量建库、代码分阶段实现），还是只设计系统管理相关表、其余模块以后再加表？
+13. 鉴权实现方式：Spring Security + JWT、自研 JWT + 拦截器、还是 Session？
+14. `erp_v2` 的数据策略：重新生成演示数据、从 `erp` 迁移旧数据、还是只建空库？
+15. 数据库规范：主键类型、审计字段、软删除、表名前缀（系统表 `sys_*`、业务表沿用原名）如何统一？
+16. 库存流水/生产统计等自动化：用应用层事务实现，还是用数据库触发器（现有 ER 图曾标注触发器设想）？
+
+**第 3 轮（待第 2 轮答案后展开）：**
+
+17. 数据权限模型：只做“部门 / 本人”两级，还是做“全部 / 本部门 / 本部门及以下 / 本人 / 自定义”多级？
+18. 菜单与按钮权限：后端返回菜单树 + 前端动态路由，还是前端静态路由按权限过滤？
+19. 销售模块去留：任务书没有“销售管理”章节，但现有客户/销售订单表与应收、生产有关，是否保留为附加模块？
+20. 模块开发优先级与时间预算；JWT 过期/刷新、密码策略、操作日志字段等细节。
+
+---
+
+## 8. 初步执行流程草案（待用户确认后细化）
+
+1. 需求确认与范围冻结（本轮）。
+2. 输出《数据库现状诊断 + 目标模型设计》并确认（ER 图、表清单、字段、索引、外键策略）。
+3. 编写新的建库脚本（`schema.sql`）+ 初始化/演示数据（`data.sql`），必要时提供旧库迁移脚本。
+4. 同步后端实体/Mapper/Service/Controller（含统一分页、校验、异常、事务）。
+5. 实现系统管理（登录/退出/改密/重置/角色/权限/菜单/数据权限/操作日志）——其它模块的前置。
+6. 按基础数据 → 人事排班 → 采购 → 库存 → 生产 → 成本财务 的顺序补齐接口与页面。
+7. 模块联调 + 前端权限路由 + Excel 导入导出 + 预警/统计。
+8. 编写数据库设计说明、ER 图、API 文档与演示数据，最终验收。
