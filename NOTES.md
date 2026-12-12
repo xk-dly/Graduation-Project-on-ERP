@@ -147,7 +147,7 @@
 - [x] 更新 `DB_DESIGN.md` v1.0（65 张、Q13 A、双 token、统一日志、注册审核合并）
 - [x] 编写完整方案文档 [PLAN.md](PLAN.md)（已按 Q21-Q24 补充约定更新）
 - [x] 复述最终执行流程，用户已确认（仅要求：新建 Mermaid ER 图、尽量用 MyBatis-Plus、不截图、必须用 VO/DTO）
-- [ ] 阶段 1：`erp_v2` 建库 + 65 表 + 4 视图 + 系统演示数据 + `erp/docs/ER_DIAGRAM.md` + README 骨架
+- [x] 阶段 1：`erp_v2` 建库 + 65 表 + 4 视图 + 系统演示数据 + `erp/docs/ER_DIAGRAM.md` + README 骨架（2026-12-13 完成）
 - [ ] 阶段 2：系统管理后端（模块 1+2+3）
 - [ ] 阶段 3：系统管理前端
 - [ ] 阶段 4-9：基础数据 → 员工排班 → 采购 → 库存 → 生产 → 成本财务
@@ -259,13 +259,31 @@
 
 ---
 
-## 8. 初步执行流程草案（待用户确认后细化）
+## 8. 最终执行流程
 
-1. 需求确认与范围冻结（本轮）。
-2. 输出《数据库现状诊断 + 目标模型设计》并确认（ER 图、表清单、字段、索引、外键策略）。
-3. 编写新的建库脚本（`schema.sql`）+ 初始化/演示数据（`data.sql`），必要时提供旧库迁移脚本。
-4. 同步后端实体/Mapper/Service/Controller（含统一分页、校验、异常、事务）。
-5. 实现系统管理（登录/退出/改密/重置/角色/权限/菜单/数据权限/操作日志）——其它模块的前置。
-6. 按基础数据 → 人事排班 → 采购 → 库存 → 生产 → 成本财务 的顺序补齐接口与页面。
-7. 模块联调 + 前端权限路由 + Excel 导入导出 + 预警/统计。
-8. 编写数据库设计说明、ER 图、API 文档与演示数据，最终验收。
+以 [PLAN.md](PLAN.md) 为准：阶段 0 需求与设计 → 阶段 1 `erp_v2` 建库 → 阶段 2 系统管理后端 → 阶段 3 系统管理前端 → 阶段 4-9 业务模块 → 阶段 10 销售适配与总验收。每阶段结束更新笔记/README、`git commit + push`、等用户确认。
+
+---
+
+## 9. 阶段 1 记录（2026-12-13，已完成）
+
+### 9.1 产出文件
+
+- SQL：`erp/src/main/resources/sql/erp_v2/` 下 `00_database.sql`、`01_system.sql`、`02_masterdata.sql`、`03_hr.sql`、`04_purchase.sql`、`05_inventory.sql`、`06_sales.sql`、`07_production.sql`、`08_finance.sql`、`09_import.sql`、`10_views.sql`、`11_constraints.sql`、`20_seed_system.sql`、`21_seed_demo.sql`、`99_drop_all.sql`。
+- ER 图：`erp/docs/ER_DIAGRAM.md`（Mermaid，9 个模块 + 视图说明）。
+- README：根目录 `README.md`（模块分节，未完成模块内容留空）。
+- 设计文档：[DB_DESIGN.md](DB_DESIGN.md)、[TABLE_JUSTIFICATION.md](TABLE_JUSTIFICATION.md)、[PLAN.md](PLAN.md)。
+
+### 9.2 校验结果
+
+- 本机 MySQL 8.0.42 执行通过：**65 张表 + 4 个视图**。
+- 外键 **129** 个；非主键索引 **307** 个。
+- 生成列：`inventory.available_quantity`、`inventory_count_items.diff_quantity`、`receivables.balance_amount`、`payables.balance_amount`、`sales_order_costs.gross_profit`。
+- 种子数据：9 部门、7 用户、5 角色、69 权限、10 员工、10 岗位、10 物料、4 BOM、13 BOM 明细、10 工艺路线、10 库存、10 库存流水、2 采购订单、2 销售订单、2 工单、2 报工、2 应收、2 应付、3 收支。
+- 视图验证：工单进度、每日产量、库存预警（成品 2 条低于安全库存）、月度收支均返回数据。
+
+### 9.3 未做 / 下一步
+
+- 未切换 `application.yaml` 数据源（仍在旧 `erp` 库）；阶段 2 切换为 `erp_v2`。
+- 未写任何 Java / 前端业务代码。
+- 下一步：阶段 2 系统管理后端（模块 1+2+3），完成后停下等用户验收。
