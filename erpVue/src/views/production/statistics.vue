@@ -48,10 +48,31 @@
     <el-card shadow="never">
       <div class="chart-head">
         <span>每日产量趋势</span>
-        <span class="chart-hint">良品、废品与工时</span>
+        <span class="chart-hint">良品、废品与良品率</span>
       </div>
       <div ref="chartRef" class="chart"></div>
     </el-card>
+
+    <el-row :gutter="16">
+      <el-col :md="12">
+        <el-card shadow="never">
+          <div class="chart-head">
+            <span>设备产出 TOP5</span>
+            <span class="chart-hint">按良品数量</span>
+          </div>
+          <div ref="equipChartRef" class="chart"></div>
+        </el-card>
+      </el-col>
+      <el-col :md="12">
+        <el-card shadow="never">
+          <div class="chart-head">
+            <span>员工工时 TOP5</span>
+            <span class="chart-hint">按报工工时</span>
+          </div>
+          <div ref="empChartRef" class="chart"></div>
+        </el-card>
+      </el-col>
+    </el-row>
 
     <el-card shadow="never">
       <div class="detail-head"><span>工单进度</span></div>
@@ -107,6 +128,8 @@ import { nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import * as echarts from 'echarts'
 import { Search } from '@element-plus/icons-vue'
 import {
+  getEmployeeOutput,
+  getEquipmentOutput,
   getProductionDaily,
   getProductionOverview,
   getProductionProgress,
@@ -124,9 +147,15 @@ const overview = reactive({
 })
 const progress = ref([])
 const daily = ref([])
+const equipmentOutput = ref([])
+const employeeOutput = ref([])
 const dateRange = ref(null)
 const chartRef = ref()
+const equipChartRef = ref()
+const empChartRef = ref()
 let chart = null
+let equipChart = null
+let empChart = null
 
 const qty = (value) => Number(value || 0).toFixed(4)
 const money = (value) => Number(value || 0).toFixed(2)
@@ -146,9 +175,19 @@ async function loadProgress() {
 }
 async function loadDaily() {
   const range = dateRange.value && dateRange.value.length === 2 ? dateRange.value : defaultRange()
-  daily.value = await getProductionDaily({ startDate: range[0], endDate: range[1] })
+  const params = { startDate: range[0], endDate: range[1] }
+  const [days, equipments, employees] = await Promise.all([
+    getProductionDaily(params),
+    getEquipmentOutput(params),
+    getEmployeeOutput(params),
+  ])
+  daily.value = days || []
+  equipmentOutput.value = equipments || []
+  employeeOutput.value = employees || []
   await nextTick()
   renderChart()
+  renderEquipmentChart()
+  renderEmployeeChart()
 }
 
 function renderChart() {
@@ -157,30 +196,87 @@ function renderChart() {
     chart = echarts.init(chartRef.value)
   }
   chart.setOption({
-    tooltip: { trigger: 'axis' },
-    legend: { data: ['良品', '废品', '工时'] },
-    grid: { left: 50, right: 30, top: 40, bottom: 40 },
+    tooltip: {
+      trigger: 'axis',
+      formatter: (params) => {
+        const index = params[0]?.dataIndex ?? 0
+        const item = daily.value[index] || {}
+        return `${item.reportDate}<br/>良品：${qty(item.goodQuantity)}<br/>废品：${qty(item.badQuantity)}<br/>工时：${qty(item.workHours)}`
+      },
+    },
+    legend: { data: ['良品', '废品', '良品率'], top: 0 },
+    grid: { left: 50, right: 45, top: 45, bottom: 40 },
     xAxis: { type: 'category', data: daily.value.map((item) => item.reportDate) },
     yAxis: [
       { type: 'value', name: '数量' },
-      { type: 'value', name: '工时' },
+      { type: 'value', name: '良品率%', min: 0, max: 100 },
     ],
     series: [
       { name: '良品', type: 'bar', data: daily.value.map((item) => Number(item.goodQuantity || 0)) },
       { name: '废品', type: 'bar', data: daily.value.map((item) => Number(item.badQuantity || 0)) },
       {
-        name: '工时',
+        name: '良品率',
         type: 'line',
         yAxisIndex: 1,
         smooth: true,
-        data: daily.value.map((item) => Number(item.workHours || 0)),
+        data: daily.value.map((item) => {
+          const good = Number(item.goodQuantity || 0)
+          const bad = Number(item.badQuantity || 0)
+          const total = good + bad
+          return total > 0 ? Number(((good / total) * 100).toFixed(2)) : 0
+        }),
       },
     ],
   })
   chart.resize()
 }
+
+function renderEquipmentChart() {
+  if (!equipChartRef.value) return
+  if (!equipChart) equipChart = echarts.init(equipChartRef.value)
+  equipChart.setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 50, right: 30, top: 30, bottom: 40 },
+    xAxis: { type: 'category', data: equipmentOutput.value.map((item) => item.name || '未指定') },
+    yAxis: { type: 'value', name: '良品数量' },
+    series: [
+      {
+        name: '良品数量',
+        type: 'bar',
+        barWidth: 26,
+        itemStyle: { color: '#6c5ce7' },
+        data: equipmentOutput.value.map((item) => Number(item.quantity || 0)),
+      },
+    ],
+  })
+  equipChart.resize()
+}
+
+function renderEmployeeChart() {
+  if (!empChartRef.value) return
+  if (!empChart) empChart = echarts.init(empChartRef.value)
+  empChart.setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 50, right: 30, top: 30, bottom: 40 },
+    xAxis: { type: 'category', data: employeeOutput.value.map((item) => item.name || '未指定') },
+    yAxis: { type: 'value', name: '工时' },
+    series: [
+      {
+        name: '工时',
+        type: 'bar',
+        barWidth: 26,
+        itemStyle: { color: '#e6a23c' },
+        data: employeeOutput.value.map((item) => Number(item.hours || 0)),
+      },
+    ],
+  })
+  empChart.resize()
+}
+
 function onResize() {
   chart?.resize()
+  equipChart?.resize()
+  empChart?.resize()
 }
 
 onMounted(async () => {
@@ -192,7 +288,11 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('resize', onResize)
   chart?.dispose()
+  equipChart?.dispose()
+  empChart?.dispose()
   chart = null
+  equipChart = null
+  empChart = null
 })
 </script>
 
@@ -220,7 +320,7 @@ onUnmounted(() => {
   display: flex;
   gap: 10px;
 }
-.kpi {
+.kpi :deep(.el-card__body) {
   display: flex;
   flex-direction: column;
   gap: 8px;

@@ -145,6 +145,18 @@ export interface WorkOrderProgressVO {
   status: number
 }
 
+export interface EquipmentOutputVO {
+  name?: string
+  quantity: number
+  hours: number
+}
+
+export interface EmployeeOutputVO {
+  name?: string
+  hours: number
+  quantity: number
+}
+
 export interface ProductionDailyVO {
   reportDate: string
   goodQuantity: number
@@ -230,4 +242,10 @@ export function getProductionProgress() {
 }
 export function getProductionDaily(params: Record<string, any>) {
   return request.get<ProductionDailyVO[]>('/production/statistics/daily', { params })
+}
+export function getEquipmentOutput(params: Record<string, any>) {
+  return request.get<EquipmentOutputVO[]>('/production/statistics/equipment', { params })
+}
+export function getEmployeeOutput(params: Record<string, any>) {
+  return request.get<EmployeeOutputVO[]>('/production/statistics/employees', { params })
 }

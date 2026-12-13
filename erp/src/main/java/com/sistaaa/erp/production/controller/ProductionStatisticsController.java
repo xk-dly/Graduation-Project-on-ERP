@@ -1,6 +1,8 @@
 package com.sistaaa.erp.production.controller;
 
 import com.sistaaa.erp.production.service.ProductionStatisticsService;
+import com.sistaaa.erp.production.vo.EmployeeOutputVO;
+import com.sistaaa.erp.production.vo.EquipmentOutputVO;
 import com.sistaaa.erp.production.vo.ProductionDailyVO;
 import com.sistaaa.erp.production.vo.ProductionOverviewVO;
 import com.sistaaa.erp.production.vo.WorkOrderProgressVO;
@@ -35,6 +37,22 @@ public class ProductionStatisticsController {
     @RequiresPermission("production:statistics:list")
     public Result<List<WorkOrderProgressVO>> progress() {
         return Result.success(statisticsService.progress());
+    }
+
+    @GetMapping("/equipment")
+    @RequiresPermission("production:statistics:list")
+    public Result<List<EquipmentOutputVO>> equipment(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return Result.success(statisticsService.equipmentOutput(startDate, endDate));
+    }
+
+    @GetMapping("/employees")
+    @RequiresPermission("production:statistics:list")
+    public Result<List<EmployeeOutputVO>> employees(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return Result.success(statisticsService.employeeOutput(startDate, endDate));
     }
 
     @GetMapping("/daily")

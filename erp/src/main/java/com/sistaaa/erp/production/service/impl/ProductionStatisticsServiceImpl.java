@@ -2,6 +2,8 @@ package com.sistaaa.erp.production.service.impl;
 
 import com.sistaaa.erp.production.mapper.ProductionStatisticsMapper;
 import com.sistaaa.erp.production.service.ProductionStatisticsService;
+import com.sistaaa.erp.production.vo.EmployeeOutputVO;
+import com.sistaaa.erp.production.vo.EquipmentOutputVO;
 import com.sistaaa.erp.production.vo.ProductionDailyVO;
 import com.sistaaa.erp.production.vo.ProductionOverviewVO;
 import com.sistaaa.erp.production.vo.WorkOrderProgressVO;
@@ -48,6 +50,20 @@ public class ProductionStatisticsServiceImpl implements ProductionStatisticsServ
     @Override
     public List<WorkOrderProgressVO> progress() {
         return statisticsMapper.progress();
+    }
+
+    @Override
+    public List<EquipmentOutputVO> equipmentOutput(LocalDate startDate, LocalDate endDate) {
+        LocalDate end = endDate == null ? LocalDate.now() : endDate;
+        LocalDate start = startDate == null ? end.minusDays(29) : startDate;
+        return statisticsMapper.equipmentOutput(start, end);
+    }
+
+    @Override
+    public List<EmployeeOutputVO> employeeOutput(LocalDate startDate, LocalDate endDate) {
+        LocalDate end = endDate == null ? LocalDate.now() : endDate;
+        LocalDate start = startDate == null ? end.minusDays(29) : startDate;
+        return statisticsMapper.employeeOutput(start, end);
     }
 
     @Override
