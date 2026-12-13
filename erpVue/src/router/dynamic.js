@@ -22,6 +22,10 @@ const componentMap = {
   '/hr/schedules': () => import('@/views/hr/schedules.vue'),
   '/hr/attendance': () => import('@/views/hr/attendance.vue'),
   '/hr/salary': () => import('@/views/hr/salary.vue'),
+  '/purchase/requisitions': () => import('@/views/purchase/requisitions.vue'),
+  '/purchase/orders': () => import('@/views/purchase/orders.vue'),
+  '/purchase/receipts': () => import('@/views/purchase/receipts.vue'),
+  '/purchase/supplierPrices': () => import('@/views/purchase/supplierPrices.vue'),
 }
 
 const ComingSoon = () => import('@/views/ComingSoon.vue')

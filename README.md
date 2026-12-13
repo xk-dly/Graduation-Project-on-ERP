@@ -2,8 +2,8 @@
 
 基于 Spring Boot + MyBatis-Plus + MySQL + Vue 3 + Element Plus 的 ERP 系统，覆盖任务书要求的九大模块，并保留现有销售模块作为附加模块。
 
-> 当前阶段：**阶段 1-5 已完成**（数据库、系统管理后端/前端、基础数据、员工与排班）；阶段 6-10 待开始。
-> 本文档按模块分节；未完成模块保留标题、内容留空。
+> 当前阶段：**阶段 1-6 已完成**（数据库、系统管理、基础数据、员工与排班、采购管理）；阶段 6 采购管理等待验收，阶段 7-10 待开始。
+> 本文档按模块分节；未完成模块保留标题、内容留空。模块细节优化项统一记录在文末 [第 19 节](#19-模块细节优化与改进全部阶段完成后处理)。
 
 ---
 
@@ -52,6 +52,7 @@
 23_active_code_unique.sql
 24_seed_hr_permissions.sql
 25_active_code_hr.sql
+26_seed_purchase_permissions.sql
 ```
 
 > `23b_active_code_unique_remaining.sql` 只用于修复“执行 23 时在 BOM 外键处中断”的已有库；新库不需要执行。
@@ -193,7 +194,26 @@ npm run dev
 
 ## 9. 采购管理（任务书模块 6）
 
-<!-- 待完成：采购申请与审批、采购订单与变更、到货验收、历史价格。 -->
+- 采购申请：采购管理 → 采购申请（`/purchase/requisitions`）。
+  - 新增/编辑：选择申请部门、申请人、申请/需求日期，维护物料、数量、预估单价、用途；
+  - 状态流转：草稿(0) → 提交 → 待审批(1) → 审批通过(2) / 拒绝(3)；
+  - 已审批的申请在创建采购订单时可选为来源，申请状态变为“已转订单(4)”；
+  - 只有草稿、已拒绝、已取消的申请可以删除；已生成订单的申请禁止删除。
+- 采购订单：采购管理 → 采购订单（`/purchase/orders`）。
+  - 新增：选择供应商、可选来源采购申请（自动带出申请明细）、下单/预计到货日期、操作员、订单明细；
+  - 确认：待确认(0) → 已确认(1)，同时把每条明细的单价写入“历史价格”；
+  - 变更：数量/单价/交期/供应商四类变更，生成变更单并审批；通过后自动应用到订单，拒绝则只留记录；
+  - 取消：待确认/已确认可取消，已产生到货验收或已收数量时禁止取消；
+  - 状态：待确认(0) / 已确认(1) / 部分到货(2) / 已完成(3) / 已取消(4)。
+- 到货验收：采购管理 → 到货验收（`/purchase/receipts`）。
+  - 只能对“已确认/部分到货”的采购订单登记到货；
+  - 明细填写到货数量、合格数量、不合格数量，校验“合格 + 不合格 = 到货”，并校验不得超过订单剩余数量；
+  - 完成验收(2) 后累计采购明细“已收数量”，并自动把订单更新为“部分到货/已完成”；取消后不累计。
+- 历史价格：采购管理 → 历史价格（`/purchase/supplierPrices`）。
+  - 采购订单确认时自动写入（来源=采购订单）；
+  - 支持手工新增/编辑/删除（来源=手工录入）；
+  - 可按供应商、物料筛选，并在行内“历史”查看该供应商+物料的历次价格。
+- 操作路径示例：采购管理 → 采购申请 → 新增采购申请 → 添加物料与数量 → 保存 → 提交 → 审批通过 → 采购管理 → 采购订单 → 新增采购订单 → 选择来源申请 → 保存 → 确认 → 到货验收 → 登记到货 → 完成验收。
 
 ---
 
@@ -239,11 +259,12 @@ npm run dev
 - [x] 阶段 3：系统管理前端（登录页、动态菜单/路由、用户/角色/权限/部门/日志页面、按钮权限）
 - [x] 阶段 4：基础数据（模块 4）
 - [x] 阶段 5：员工与排班（模块 5）
-- [ ] 阶段 6：采购（模块 6）
+- [x] 阶段 6：采购（模块 6）
 - [ ] 阶段 7：库存（模块 7）
 - [ ] 阶段 8：生产（模块 8）
 - [ ] 阶段 9：成本与财务（模块 9）
 - [ ] 阶段 10：销售适配 + 总验收
+- [ ] 全部阶段完成后：逐模块处理 [第 19 节](#19-模块细节优化与改进全部阶段完成后处理) 的细节优化项
 
 ---
 
@@ -374,3 +395,85 @@ curl -s -X POST http://localhost:8084/api/auth/login \
 | POST/PUT/DELETE | `/api/hr/attendance`、`/{id}` | `hr:attendance:add/edit/delete` | 考勤 CRUD |
 | GET | `/api/hr/salaries` | `hr:salary:list` | 工资分页 |
 | POST/PUT/DELETE | `/api/hr/salaries`、`/{id}` | `hr:salary:add/edit/delete` | 工资 CRUD |
+
+---
+
+## 19. 模块细节优化与改进（全部阶段完成后处理）
+
+> 约定（2026-12-13）：先完成九个模块的基础功能，筛选等细节优化推迟到全部阶段完成后，再与用户逐项确认后处理。
+
+### 19.1 全局
+
+- [ ] **列表筛选失效（P0）**：`erpVue/src/api/*.ts` 的列表接口写成 `request.get(url, params)`，axios 第二参数是 config，查询参数实际未发送。改为 `request.get(url, { params })` 或在 `request.ts` 增加统一 `get` 包装；覆盖关键词、状态、部门、日期等全部筛选条件。
+- [ ] 列表默认排序、分页大小记忆、查询条件回填 URL。
+- [ ] 全局加载态、空数据提示、错误提示统一。
+
+### 19.2 系统管理
+
+- [ ] 用户/角色/日志页面的筛选与日期范围。
+- [ ] 操作日志详情弹窗、导出。
+- [ ] 权限树拖拽排序、批量启停。
+- [ ] 授权变更历史。
+
+### 19.3 基础数据
+
+- [ ] 物料/BOM/分类的筛选与批量操作。
+- [ ] BOM 版本对比、复制 BOM。
+- [ ] Excel 导入错误明细下载、模板字段说明。
+
+### 19.4 员工与排班
+
+- [ ] 排班按日期/部门/员工筛选。
+- [ ] 智能排班算法增强：请假/调休、班次容量、多工序并行、技能匹配。
+- [ ] 工资按月批量生成、考勤自动汇总。
+
+### 19.5 采购
+
+- [ ] 采购申请/订单/验收列表筛选（依赖 19.1）。
+- [ ] 采购申请按申请部门/申请人过滤，订单按供应商/日期过滤。
+- [ ] 变更前后差异高亮展示。
+- [ ] 历史价格趋势图、供应商比价。
+- [ ] 到货验收与库存入库联动（阶段 7 完成后补充）。
+
+### 19.6 库存 / 生产 / 财务 / 销售
+
+- [ ] 待对应阶段完成后补充。
+
+
+---
+
+## 20. 阶段 6 采购管理 API（已实现）
+
+| 方法 | 路径 | 权限码 | 说明 |
+|------|------|--------|------|
+| GET | `/api/purchase/requisitions` | `purchase:requisition:list` | 采购申请分页（keyword/status/deptId/applicantId/日期） |
+| GET | `/api/purchase/requisitions/{id}` | `purchase:requisition:list` | 申请详情（含明细） |
+| POST/PUT/DELETE | `/api/purchase/requisitions`、`/{id}` | `add/edit/delete` | 申请 CRUD |
+| POST | `/api/purchase/requisitions/{id}/submit` | `purchase:requisition:submit` | 提交审批 |
+| POST | `/api/purchase/requisitions/{id}/audit` | `purchase:requisition:audit` | 审批（approved + remark） |
+| GET | `/api/purchase/orders` | `purchase:order:list` | 采购订单分页（keyword/status/supplierId/日期） |
+| GET | `/api/purchase/orders/{id}` | `purchase:order:list` | 订单详情（含明细与变更记录） |
+| POST/PUT/DELETE | `/api/purchase/orders`、`/{id}` | `add/edit/delete` | 订单 CRUD（仅待确认可改/删） |
+| POST | `/api/purchase/orders/{id}/confirm` | `purchase:order:confirm` | 确认订单并写入历史价格 |
+| POST | `/api/purchase/orders/{id}/cancel` | `purchase:order:confirm` | 取消订单 |
+| GET | `/api/purchase/order-changes` | `purchase:order:list` | 变更单分页 |
+| POST | `/api/purchase/order-changes` | `purchase:order:change` | 发起变更（changeType/beforeData/afterData） |
+| POST | `/api/purchase/order-changes/{id}/audit` | `purchase:order:change` | 审批变更并应用 |
+| GET | `/api/purchase/receipts` | `purchase:receipt:list` | 到货验收分页（keyword/status/warehouseId） |
+| GET | `/api/purchase/receipts/{id}` | `purchase:receipt:list` | 验收详情（含明细） |
+| POST/PUT/DELETE | `/api/purchase/receipts`、`/{id}` | `add/edit/delete` | 验收单 CRUD |
+| POST | `/api/purchase/receipts/{id}/complete` | `purchase:receipt:complete` | 完成验收并累计已收数量 |
+| POST | `/api/purchase/receipts/{id}/cancel` | `purchase:receipt:complete` | 取消验收 |
+| GET | `/api/purchase/supplier-prices` | `purchase:price:list` | 历史价格分页（supplierId/itemId/status） |
+| GET | `/api/purchase/supplier-prices/history` | `purchase:price:list` | 指定供应商+物料的历史价格 |
+| POST/PUT/DELETE | `/api/purchase/supplier-prices`、`/{id}` | `add/edit/delete` | 手工维护历史价格 |
+
+**变更数据格式（beforeData / afterData 为 JSON 字符串）：**
+
+| changeType | 含义 | afterData 示例 |
+|------------|------|----------------|
+| 1 | 数量变更 | `{"itemId":1,"quantity":120}` |
+| 2 | 单价变更 | `{"itemId":1,"unitPrice":10.8}` |
+| 3 | 交期变更 | `{"expectedDate":"2026-12-20"}` |
+| 4 | 供应商变更 | `{"supplierId":2}` |
+| 5 | 其他变更 | `{"note":"说明"}` |
