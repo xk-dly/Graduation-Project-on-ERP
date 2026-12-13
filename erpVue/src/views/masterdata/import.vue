@@ -35,8 +35,21 @@
         show-icon
       />
       <div v-if="result?.errors?.length" class="errors">
+        <div class="errors-head">
+          <span>错误明细（{{ result.errors.length }} 条）</span>
+          <el-button link type="primary" :icon="Download" @click="downloadErrors">下载错误明细</el-button>
+        </div>
         <div v-for="error in result.errors" :key="error" class="error">{{ error }}</div>
       </div>
+    </el-card>
+
+    <el-card shadow="never">
+      <div class="section-title">模板字段说明（物料）</div>
+      <el-table :data="templateFields" border size="small">
+        <el-table-column prop="field" label="列名" width="140" />
+        <el-table-column prop="required" label="必填" width="80" align="center" />
+        <el-table-column prop="description" label="说明" min-width="300" />
+      </el-table>
     </el-card>
   </div>
 </template>
@@ -46,11 +59,24 @@ import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Upload, Download } from '@element-plus/icons-vue'
 import { downloadItemTemplate, importItems } from '@/api/masterdata'
+import { exportCsv } from '@/utils/export'
 
 const loading = ref(false)
 const file = ref(null)
 const fileList = ref([])
 const result = ref(null)
+const templateFields = [
+  { field: '物料编码', required: '是', description: '唯一，重复时更新该物料' },
+  { field: '物料名称', required: '是', description: '物料名称' },
+  { field: '分类编码', required: '否', description: '必须已存在，如 CAT-STEEL' },
+  { field: '物料类型', required: '否', description: '原材料/半成品/成品/包装材料/其他，或 1-5' },
+  { field: '规格型号', required: '否', description: '规格型号' },
+  { field: '单位', required: '是', description: '计量单位' },
+  { field: '参考采购价', required: '否', description: '数字' },
+  { field: '参考销售价', required: '否', description: '数字' },
+  { field: '安全库存', required: '否', description: '数字' },
+  { field: '状态', required: '否', description: '启用/停用，或 1/0' },
+]
 
 function handleFileChange(uploadFile) {
   file.value = uploadFile.raw
@@ -66,6 +92,12 @@ async function handleDownloadTemplate() {
   } catch (e) {
     ElMessage.error(e.message || '下载模板失败')
   }
+}
+function downloadErrors() {
+  if (!result.value?.errors?.length) return
+  exportCsv('物料导入错误明细.csv', [
+    { label: '错误信息', value: (row) => row },
+  ], result.value.errors)
 }
 async function handleImport() {
   if (!file.value) {
@@ -114,6 +146,14 @@ async function handleImport() {
   align-items: center;
   gap: 12px;
   margin-bottom: 16px;
+}
+.errors-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: #c0392b;
 }
 .errors {
   margin-top: 12px;

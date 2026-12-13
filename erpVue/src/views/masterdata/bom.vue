@@ -58,6 +58,9 @@
         </el-table-column>
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
+            <el-button v-permission="'masterdata:bom:add'" link type="primary" @click="openCopy(row)">
+              复制
+            </el-button>
             <el-button v-permission="'masterdata:bom:edit'" link type="primary" @click="openEdit(row)">
               编辑
             </el-button>
@@ -351,6 +354,32 @@ async function openEdit(row) {
     outputQty: detail.outputQty,
     outputUnit: detail.outputUnit,
     status: detail.status,
+    effectiveDate: detail.effectiveDate,
+    expireDate: detail.expireDate,
+    remark: detail.remark || '',
+    items: (detail.items || []).map((item) => ({
+      key: detailKey++,
+      childItemId: item.childItemId,
+      quantity: item.quantity,
+      lossRate: item.lossRate,
+      processId: item.processId,
+      sortOrder: item.sortOrder,
+      remark: item.remark,
+    })),
+  })
+  dialogVisible.value = true
+}
+async function openCopy(row) {
+  const detail = await getBom(row.id)
+  isEdit.value = false
+  editId.value = null
+  Object.assign(form, {
+    bomCode: `${detail.bomCode}-COPY`,
+    parentItemId: detail.parentItemId,
+    version: detail.version,
+    outputQty: detail.outputQty,
+    outputUnit: detail.outputUnit,
+    status: 0,
     effectiveDate: detail.effectiveDate,
     expireDate: detail.expireDate,
     remark: detail.remark || '',
