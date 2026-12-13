@@ -1,24 +1,59 @@
 <template>
-  <SimpleCrudPage
-    title="工资管理"
-    subtitle="基本工资、工时单价、计件、加班、扣款与实发"
-    permission-prefix="hr:salary"
-    :api="api"
-    :columns="columns"
-    :form-fields="formFields"
-    :extra-filters="extraFilters"
-    :status-options="statusOptions"
-    :default-form="defaultForm"
-    search-placeholder="员工编号 / 姓名"
-  />
+  <div>
+    <SimpleCrudPage
+      ref="pageRef"
+      title="工资管理"
+      subtitle="基本工资、工时单价、计件、加班、扣款与实发"
+      permission-prefix="hr:salary"
+      :api="api"
+      :columns="columns"
+      :form-fields="formFields"
+      :extra-filters="extraFilters"
+      :status-options="statusOptions"
+      :default-form="defaultForm"
+      search-placeholder="员工编号 / 姓名"
+    >
+      <template #toolbar>
+        <el-button v-permission="'hr:salary:add'" type="primary" plain @click="openGenerate">
+          按月生成
+        </el-button>
+      </template>
+    </SimpleCrudPage>
+
+    <el-dialog v-model="generateVisible" title="按月生成工资" width="460px" destroy-on-close>
+      <el-form label-width="90px">
+        <el-form-item label="工资月份">
+          <el-date-picker
+            v-model="generateMonth"
+            type="month"
+            value-format="YYYY-MM"
+            placeholder="选择月份"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-alert
+          type="info"
+          :closable="false"
+          show-icon
+          title="按在职员工生成：基本工资 = 职位工时单价 × 176 小时，加班费按考勤加班工时 × 1.5 倍；已有当月工资的员工自动跳过。"
+        />
+      </el-form>
+      <template #footer>
+        <el-button @click="generateVisible = false">取消</el-button>
+        <el-button type="primary" :loading="generating" @click="submitGenerate">生成</el-button>
+      </template>
+    </el-dialog>
+  </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import SimpleCrudPage from '@/components/masterdata/SimpleCrudPage.vue'
 import {
   createSalary,
   deleteSalary,
+  generateSalaries,
   pageEmployees,
   pageSalaries,
   updateSalary,
@@ -30,6 +65,29 @@ const api = {
   create: createSalary,
   update: updateSalary,
   delete: deleteSalary,
+}
+const pageRef = ref()
+const generateVisible = ref(false)
+const generating = ref(false)
+const now = new Date()
+const generateMonth = ref(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
+function openGenerate() {
+  generateVisible.value = true
+}
+async function submitGenerate() {
+  if (!generateMonth.value) {
+    ElMessage.warning('请选择工资月份')
+    return
+  }
+  generating.value = true
+  try {
+    const count = await generateSalaries(generateMonth.value)
+    ElMessage.success(`已生成 ${count} 条工资记录`)
+    generateVisible.value = false
+    pageRef.value?.reload()
+  } finally {
+    generating.value = false
+  }
 }
 
 const statusText = (row) => (row.status === 1 ? '已发放' : '未发放')

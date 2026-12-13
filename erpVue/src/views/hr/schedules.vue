@@ -46,6 +46,16 @@
             />
           </el-select>
         </el-form-item>
+        <el-form-item label="日期">
+          <el-date-picker
+            v-model="dateRange"
+            type="daterange"
+            value-format="YYYY-MM-DD"
+            start-placeholder="开始"
+            end-placeholder="结束"
+            style="width: 240px"
+          />
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" :icon="Search" @click="search">查询</el-button>
           <el-button :icon="Refresh" @click="resetQuery">重置</el-button>
@@ -258,6 +268,7 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const query = reactive({ keyword: '', deptId: null, status: null })
+const dateRange = ref(null)
 const deptTree = ref([])
 const deptOptions = ref([])
 const employeeOptions = ref([])
@@ -281,6 +292,8 @@ async function loadPlans() {
       keyword: query.keyword || undefined,
       deptId: query.deptId || undefined,
       status: query.status ?? undefined,
+      startDate: dateRange.value?.[0] || undefined,
+      endDate: dateRange.value?.[1] || undefined,
     })
     plans.value = data.list || []
     total.value = data.total || 0
@@ -296,6 +309,7 @@ function resetQuery() {
   query.keyword = ''
   query.deptId = null
   query.status = null
+  dateRange.value = null
   search()
 }
 function onSizeChange(size) {

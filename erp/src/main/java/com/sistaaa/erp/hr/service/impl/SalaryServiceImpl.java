@@ -8,10 +8,14 @@ import com.sistaaa.erp.common.RecordIdGenerator;
 import com.sistaaa.erp.exception.ServiceException;
 import com.sistaaa.erp.hr.dto.HrQueryDTO;
 import com.sistaaa.erp.hr.dto.SalaryDTO;
+import com.sistaaa.erp.hr.entity.Attendance;
 import com.sistaaa.erp.hr.entity.Employee;
+import com.sistaaa.erp.hr.entity.Position;
 import com.sistaaa.erp.hr.entity.Salary;
+import com.sistaaa.erp.hr.mapper.AttendanceMapper;
 import com.sistaaa.erp.hr.mapper.EmployeeMapper;
 import com.sistaaa.erp.hr.mapper.HrSalaryMapper;
+import com.sistaaa.erp.hr.service.PositionService;
 import com.sistaaa.erp.hr.service.SalaryService;
 import com.sistaaa.erp.hr.vo.SalaryVO;
 import org.springframework.stereotype.Service;
@@ -19,6 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,9 +35,15 @@ import java.util.Objects;
 public class SalaryServiceImpl extends ServiceImpl<HrSalaryMapper, Salary> implements SalaryService {
 
     private final EmployeeMapper employeeMapper;
+    private final AttendanceMapper attendanceMapper;
+    private final PositionService positionService;
 
-    public SalaryServiceImpl(EmployeeMapper employeeMapper) {
+    public SalaryServiceImpl(EmployeeMapper employeeMapper,
+                             AttendanceMapper attendanceMapper,
+                             PositionService positionService) {
         this.employeeMapper = employeeMapper;
+        this.attendanceMapper = attendanceMapper;
+        this.positionService = positionService;
     }
 
     @Override
@@ -101,6 +114,71 @@ public class SalaryServiceImpl extends ServiceImpl<HrSalaryMapper, Salary> imple
             throw new ServiceException("工资记录不存在");
         }
         removeById(id);
+    }
+
+    @Override
+    @Transactional
+    public int generateMonth(String month) {
+        YearMonth yearMonth;
+        try {
+            yearMonth = YearMonth.parse(month);
+        } catch (Exception e) {
+            throw new ServiceException("月份格式应为 yyyy-MM");
+        }
+        LocalDate first = yearMonth.atDay(1);
+        LocalDate last = yearMonth.atEndOfMonth();
+        List<Employee> employees = employeeMapper.selectList(new QueryWrapper<Employee>()
+                .eq("status", 1));
+        if (employees.isEmpty()) {
+            return 0;
+        }
+        List<Attendance> attendances = attendanceMapper.selectList(new QueryWrapper<Attendance>()
+                .ge("work_date", first)
+                .le("work_date", last));
+        Map<Long, BigDecimal[]> hours = new HashMap<>();
+        for (Attendance attendance : attendances) {
+            BigDecimal[] values = hours.computeIfAbsent(attendance.getEmployeeId(),
+                    key -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            values[0] = values[0].add(nz(attendance.getActualHours()));
+            values[1] = values[1].add(nz(attendance.getOvertimeHours()));
+        }
+        int created = 0;
+        for (Employee employee : employees) {
+            if (count(new QueryWrapper<Salary>()
+                    .eq("employee_id", employee.getId())
+                    .eq("salary_month", first)) > 0) {
+                continue;
+            }
+            Position position = employee.getPositionId() == null ? null
+                    : positionService.getById(employee.getPositionId());
+            BigDecimal hourRate = position == null || position.getBaseHourRate() == null
+                    ? BigDecimal.ZERO : position.getBaseHourRate();
+            BigDecimal[] employeeHours = hours.getOrDefault(employee.getId(),
+                    new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            BigDecimal baseSalary = hourRate.multiply(BigDecimal.valueOf(176))
+                    .setScale(2, RoundingMode.HALF_UP);
+            BigDecimal overtimeAmount = employeeHours[1].multiply(hourRate)
+                    .multiply(new BigDecimal("1.5")).setScale(2, RoundingMode.HALF_UP);
+            Salary salary = new Salary();
+            salary.setRecordId(RecordIdGenerator.generate("salary",
+                    employee.getId() + "-" + first));
+            salary.setEmployeeId(employee.getId());
+            salary.setSalaryMonth(first);
+            salary.setBaseSalary(baseSalary);
+            salary.setWorkHours(employeeHours[0]);
+            salary.setHourRate(hourRate);
+            salary.setPieceAmount(BigDecimal.ZERO);
+            salary.setOvertimeAmount(overtimeAmount);
+            salary.setBonus(BigDecimal.ZERO);
+            salary.setDeduction(BigDecimal.ZERO);
+            salary.setTax(BigDecimal.ZERO);
+            salary.setActualAmount(baseSalary.add(overtimeAmount));
+            salary.setStatus(0);
+            salary.setRemark("按月批量生成（含考勤工时汇总）");
+            save(salary);
+            created++;
+        }
+        return created;
     }
 
     private Employee checkEmployee(Long employeeId) {

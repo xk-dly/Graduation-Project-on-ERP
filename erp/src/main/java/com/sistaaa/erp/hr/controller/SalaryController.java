@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController("hrSalaryController")
@@ -32,6 +33,13 @@ public class SalaryController {
     @RequiresPermission("hr:salary:list")
     public Result<PageResult<SalaryVO>> page(HrQueryDTO query) {
         return Result.success(salaryService.pageSalaries(query));
+    }
+
+    @PostMapping("/generate")
+    @RequiresPermission("hr:salary:add")
+    @OperationLog(module = "员工与排班", action = "按月生成工资")
+    public Result<Integer> generate(@RequestParam String month) {
+        return Result.success(salaryService.generateMonth(month));
     }
 
     @PostMapping

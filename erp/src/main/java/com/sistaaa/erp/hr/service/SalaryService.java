@@ -16,4 +16,6 @@ public interface SalaryService extends IService<Salary> {
     SalaryVO updateSalary(Long id, SalaryDTO dto);
 
     void deleteSalary(Long id);
+
+    int generateMonth(String month);
 }

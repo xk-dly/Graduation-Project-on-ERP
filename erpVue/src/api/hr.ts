@@ -273,3 +273,6 @@ export function updateSalary(id: number, data: any) {
 export function deleteSalary(id: number) {
   return request.delete<void>(`/hr/salaries/${id}`)
 }
+export function generateSalaries(month: string) {
+  return request.post<number>('/hr/salaries/generate', null, { params: { month } })
+}
