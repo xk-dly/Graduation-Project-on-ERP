@@ -184,6 +184,23 @@
         <el-table-column label="金额" width="120" align="right">
           <template #default="{ row }">{{ money((row.quantity || 0) * (row.unitPrice || 0)) }}</template>
         </el-table-column>
+        <el-table-column label="预估成本" width="110" align="right">
+          <template #default="{ $index }">
+            <el-tooltip :content="lineAt($index).note || '按 BOM 成本估算'" placement="top">
+              <span>{{ money(lineAt($index).estimatedCost) }}</span>
+            </el-tooltip>
+          </template>
+        </el-table-column>
+        <el-table-column label="预估毛利" width="110" align="right">
+          <template #default="{ $index }">
+            <span :class="marginClass(lineAt($index).grossMarginRate)">{{ money(lineAt($index).grossProfit) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="毛利率" width="90" align="right">
+          <template #default="{ $index }">
+            <span :class="marginClass(lineAt($index).grossMarginRate)">{{ rateText(lineAt($index).grossMarginRate) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column label="备注" min-width="140">
           <template #default="{ row }"><el-input v-model="row.remark" size="small" /></template>
         </el-table-column>
@@ -193,7 +210,20 @@
           </template>
         </el-table-column>
       </el-table>
-      <div class="total-line">订单总金额：{{ money(formTotal) }}</div>
+      <div class="total-line">
+        订单总金额：{{ money(formTotal) }}
+        <template v-if="estimate">
+          <span class="estimate-item">预估成本 {{ money(estimate.estimatedCost) }}</span>
+          <span class="estimate-item">
+            预估毛利
+            <span :class="marginClass(estimate.grossMarginRate)">{{ money(estimate.grossProfit) }}</span>
+          </span>
+          <span class="estimate-item">
+            预估毛利率
+            <span :class="marginClass(estimate.grossMarginRate)">{{ rateText(estimate.grossMarginRate) }}</span>
+          </span>
+        </template>
+      </div>
 
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -213,6 +243,18 @@
         <el-descriptions-item label="销售部门">{{ detail.deptName || '-' }}</el-descriptions-item>
         <el-descriptions-item label="备注" :span="4">{{ detail.remark || '-' }}</el-descriptions-item>
       </el-descriptions>
+      <div v-if="detailEstimate" class="detail-estimate">
+        <span>预估收入 {{ money(detailEstimate.revenue) }}</span>
+        <span>预估成本 {{ money(detailEstimate.estimatedCost) }}</span>
+        <span>
+          预估毛利
+          <b :class="marginClass(detailEstimate.grossMarginRate)">{{ money(detailEstimate.grossProfit) }}</b>
+        </span>
+        <span>
+          毛利率
+          <b :class="marginClass(detailEstimate.grossMarginRate)">{{ rateText(detailEstimate.grossMarginRate) }}</b>
+        </span>
+      </div>
       <el-table :data="detail.items || []" border size="small" style="margin-top: 14px">
         <el-table-column prop="itemCode" label="物料编码" width="130" />
         <el-table-column prop="itemName" label="物料名称" min-width="150" />
@@ -230,7 +272,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import {
@@ -238,6 +281,7 @@ import {
   confirmSalesOrder,
   createSalesOrder,
   deleteSalesOrder,
+  estimateSalesOrder,
   getSalesOrder,
   pageCustomers,
   pageSalesOrders,
@@ -254,6 +298,8 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const query = reactive({ keyword: '', customerId: null, status: null })
+const route = useRoute()
+if (route.query.status !== undefined) query.status = Number(route.query.status)
 const customerOptions = ref([])
 const itemOptions = ref([])
 const employeeOptions = ref([])
@@ -324,6 +370,46 @@ const rules = {
 const formTotal = computed(() =>
   form.items.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.unitPrice || 0), 0),
 )
+const estimate = ref(null)
+let estimateTimer = null
+watch(
+  () => form.items.map((item) => [item.itemId, item.quantity, item.unitPrice]),
+  () => {
+    clearTimeout(estimateTimer)
+    estimateTimer = setTimeout(loadEstimate, 300)
+  },
+  { deep: true },
+)
+async function loadEstimate() {
+  const items = form.items.filter((item) => item.itemId && Number(item.quantity) > 0)
+  if (!items.length) {
+    estimate.value = null
+    return
+  }
+  try {
+    estimate.value = await estimateSalesOrder({
+      items: items.map((item) => ({
+        itemId: item.itemId,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+      })),
+    })
+  } catch {
+    estimate.value = null
+  }
+}
+function lineAt(index) {
+  return estimate.value?.lines?.[index] || {}
+}
+function rateText(value) {
+  return `${Number(value || 0).toFixed(2)}%`
+}
+function marginClass(value) {
+  const rate = Number(value || 0)
+  if (rate < 0) return 'margin-loss'
+  if (rate < 10) return 'margin-warn'
+  return 'margin-good'
+}
 
 function resetForm() {
   Object.assign(form, {
@@ -343,6 +429,7 @@ function openCreate() {
   isEdit.value = false
   editId.value = null
   resetForm()
+  estimate.value = null
   addDetail()
   dialogVisible.value = true
 }
@@ -366,6 +453,7 @@ async function openEdit(row) {
     })),
   })
   dialogVisible.value = true
+  loadEstimate()
 }
 async function submit() {
   await formRef.value.validate()
@@ -376,6 +464,14 @@ async function submit() {
   if (form.items.some((item) => !item.itemId)) {
     ElMessage.warning('请选择所有明细的物料')
     return
+  }
+  if (estimate.value && Number(estimate.value.grossMarginRate) < 10) {
+    const rate = rateText(estimate.value.grossMarginRate)
+    await ElMessageBox.confirm(
+      `当前预估毛利率为 ${rate}，确定保存该订单吗？`,
+      Number(estimate.value.grossMarginRate) < 0 ? '亏损提示' : '毛利提示',
+      { type: Number(estimate.value.grossMarginRate) < 0 ? 'error' : 'warning' },
+    )
   }
   submitting.value = true
   try {
@@ -407,9 +503,24 @@ async function submit() {
   }
 }
 async function confirmRow(row) {
-  await ElMessageBox.confirm(`确定确认销售订单“${row.orderNo}”吗？`, '提示', { type: 'warning' })
-  await confirmSalesOrder(row.id)
-  ElMessage.success('销售订单已确认')
+  let generateReceivable = false
+  try {
+    await ElMessageBox.confirm(
+      `确定确认销售订单“${row.orderNo}”吗？`,
+      '确认销售订单',
+      {
+        confirmButtonText: '确认并生成应收',
+        cancelButtonText: '仅确认',
+        distinguishCancelAndClose: true,
+        type: 'warning',
+      },
+    )
+    generateReceivable = true
+  } catch (action) {
+    if (action !== 'cancel') return
+  }
+  await confirmSalesOrder(row.id, generateReceivable)
+  ElMessage.success(generateReceivable ? '销售订单已确认，应收账款已生成' : '销售订单已确认')
   load()
 }
 async function cancelRow(row) {
@@ -440,8 +551,23 @@ async function toReceivable(row) {
 
 const detailVisible = ref(false)
 const detail = ref({})
+const detailEstimate = ref(null)
 async function openDetail(row) {
   detail.value = await getSalesOrder(row.id)
+  detailEstimate.value = null
+  if (detail.value.items?.length) {
+    try {
+      detailEstimate.value = await estimateSalesOrder({
+        items: detail.value.items.map((item) => ({
+          itemId: item.itemId,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+        })),
+      })
+    } catch {
+      detailEstimate.value = null
+    }
+  }
   detailVisible.value = true
 }
 
@@ -510,5 +636,30 @@ onMounted(async () => {
   text-align: right;
   font-weight: 600;
   color: var(--txt-primary);
+}
+.estimate-item {
+  margin-left: 16px;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--txt-secondary);
+}
+.detail-estimate {
+  display: flex;
+  gap: 24px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: #f5f7fa;
+  font-size: 13px;
+  color: var(--txt-secondary);
+}
+.margin-good {
+  color: #67c23a;
+}
+.margin-warn {
+  color: #e6a23c;
+}
+.margin-loss {
+  color: #f56c6c;
 }
 </style>

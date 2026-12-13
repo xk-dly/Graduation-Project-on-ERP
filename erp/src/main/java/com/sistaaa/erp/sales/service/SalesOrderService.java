@@ -19,7 +19,7 @@ public interface SalesOrderService extends IService<SalesOrder> {
 
     void deleteOrder(Long id);
 
-    SalesOrderVO confirmOrder(Long id);
+    SalesOrderVO confirmOrder(Long id, Boolean generateReceivable);
 
     SalesOrderVO cancelOrder(Long id);
 }

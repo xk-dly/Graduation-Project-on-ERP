@@ -1,9 +1,12 @@
 package com.sistaaa.erp.sales.controller;
 
 import com.sistaaa.erp.common.PageResult;
+import com.sistaaa.erp.sales.dto.SalesEstimateDTO;
 import com.sistaaa.erp.sales.dto.SalesOrderDTO;
 import com.sistaaa.erp.sales.dto.SalesQueryDTO;
+import com.sistaaa.erp.sales.service.SalesEstimateService;
 import com.sistaaa.erp.sales.service.SalesOrderService;
+import com.sistaaa.erp.sales.vo.SalesEstimateVO;
 import com.sistaaa.erp.sales.vo.SalesOrderVO;
 import com.sistaaa.erp.security.OperationLog;
 import com.sistaaa.erp.security.RequiresPermission;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -23,9 +27,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class SalesOrderController {
 
     private final SalesOrderService orderService;
+    private final SalesEstimateService estimateService;
 
-    public SalesOrderController(SalesOrderService orderService) {
+    public SalesOrderController(SalesOrderService orderService,
+                                SalesEstimateService estimateService) {
         this.orderService = orderService;
+        this.estimateService = estimateService;
     }
 
     @GetMapping
@@ -38,6 +45,12 @@ public class SalesOrderController {
     @RequiresPermission("sales:order:list")
     public Result<SalesOrderVO> detail(@PathVariable Long id) {
         return Result.success(orderService.getOrder(id));
+    }
+
+    @PostMapping("/estimate")
+    @RequiresPermission("sales:order:add")
+    public Result<SalesEstimateVO> estimate(@Valid @RequestBody SalesEstimateDTO dto) {
+        return Result.success(estimateService.estimate(dto));
     }
 
     @PostMapping
@@ -65,8 +78,9 @@ public class SalesOrderController {
     @PostMapping("/{id}/confirm")
     @RequiresPermission("sales:order:confirm")
     @OperationLog(module = "销售管理", action = "确认销售订单")
-    public Result<SalesOrderVO> confirm(@PathVariable Long id) {
-        return Result.success(orderService.confirmOrder(id));
+    public Result<SalesOrderVO> confirm(@PathVariable Long id,
+                                        @RequestParam(required = false) Boolean generateReceivable) {
+        return Result.success(orderService.confirmOrder(id, generateReceivable));
     }
 
     @PostMapping("/{id}/cancel")

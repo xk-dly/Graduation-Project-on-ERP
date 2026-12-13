@@ -69,12 +69,43 @@ export function deleteCustomer(id: number) {
   return request.delete<void>(`/sales/customers/${id}`)
 }
 
+export interface SalesEstimateLineVO {
+  itemId: number
+  itemCode?: string
+  itemName?: string
+  unit?: string
+  quantity: number
+  unitPrice: number
+  revenue: number
+  materialCost: number
+  laborCost: number
+  estimatedCost: number
+  grossProfit: number
+  grossMarginRate: number
+  bomCode?: string
+  hasBom: boolean
+  note?: string
+}
+
+export interface SalesEstimateVO {
+  revenue: number
+  materialCost: number
+  laborCost: number
+  estimatedCost: number
+  grossProfit: number
+  grossMarginRate: number
+  lines: SalesEstimateLineVO[]
+}
+
 // ---------- 销售订单 ----------
 export function pageSalesOrders(params: Record<string, any>) {
   return request.get<SalesPage<SalesOrderVO>>('/sales/orders', { params })
 }
 export function getSalesOrder(id: number) {
   return request.get<SalesOrderVO>(`/sales/orders/${id}`)
+}
+export function estimateSalesOrder(data: any) {
+  return request.post<SalesEstimateVO>('/sales/orders/estimate', data)
 }
 export function createSalesOrder(data: any) {
   return request.post<SalesOrderVO>('/sales/orders', data)
@@ -85,8 +116,10 @@ export function updateSalesOrder(id: number, data: any) {
 export function deleteSalesOrder(id: number) {
   return request.delete<void>(`/sales/orders/${id}`)
 }
-export function confirmSalesOrder(id: number) {
-  return request.post<SalesOrderVO>(`/sales/orders/${id}/confirm`)
+export function confirmSalesOrder(id: number, generateReceivable = false) {
+  return request.post<SalesOrderVO>(`/sales/orders/${id}/confirm`, null, {
+    params: { generateReceivable },
+  })
 }
 export function cancelSalesOrder(id: number) {
   return request.post<SalesOrderVO>(`/sales/orders/${id}/cancel`)

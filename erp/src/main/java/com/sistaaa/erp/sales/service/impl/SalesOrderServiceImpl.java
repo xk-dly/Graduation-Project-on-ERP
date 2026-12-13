@@ -6,6 +6,9 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sistaaa.erp.common.PageResult;
 import com.sistaaa.erp.common.RecordIdGenerator;
 import com.sistaaa.erp.exception.ServiceException;
+import com.sistaaa.erp.finance.dto.ReceivableDTO;
+import com.sistaaa.erp.finance.entity.Receivable;
+import com.sistaaa.erp.finance.service.ReceivableService;
 import com.sistaaa.erp.hr.entity.Employee;
 import com.sistaaa.erp.hr.service.EmployeeService;
 import com.sistaaa.erp.masterdata.entity.Item;
@@ -55,19 +58,22 @@ public class SalesOrderServiceImpl extends ServiceImpl<SalesOrderMapper, SalesOr
     private final EmployeeService employeeService;
     private final SysDeptService deptService;
     private final CodingRuleService codingRuleService;
+    private final ReceivableService receivableService;
 
     public SalesOrderServiceImpl(SoItemMapper itemMapper,
                                  CustomerMapper customerMapper,
                                  ItemService itemService,
                                  EmployeeService employeeService,
                                  SysDeptService deptService,
-                                 CodingRuleService codingRuleService) {
+                                 CodingRuleService codingRuleService,
+                                 ReceivableService receivableService) {
         this.itemMapper = itemMapper;
         this.customerMapper = customerMapper;
         this.itemService = itemService;
         this.employeeService = employeeService;
         this.deptService = deptService;
         this.codingRuleService = codingRuleService;
+        this.receivableService = receivableService;
     }
 
     @Override
@@ -200,7 +206,7 @@ public class SalesOrderServiceImpl extends ServiceImpl<SalesOrderMapper, SalesOr
 
     @Override
     @Transactional
-    public SalesOrderVO confirmOrder(Long id) {
+    public SalesOrderVO confirmOrder(Long id, Boolean generateReceivable) {
         SalesOrder order = getById(id);
         if (order == null) {
             throw new ServiceException("销售订单不存在");
@@ -210,6 +216,21 @@ public class SalesOrderServiceImpl extends ServiceImpl<SalesOrderMapper, SalesOr
         }
         order.setStatus(1);
         updateById(order);
+        if (Boolean.TRUE.equals(generateReceivable)
+                && order.getTotalAmount() != null
+                && order.getTotalAmount().compareTo(BigDecimal.ZERO) > 0
+                && receivableService.count(new QueryWrapper<Receivable>()
+                .eq("sales_order_id", id)) == 0) {
+            ReceivableDTO receivable = new ReceivableDTO();
+            receivable.setSalesOrderId(id);
+            receivable.setCustomerId(order.getCustomerId());
+            receivable.setAmount(order.getTotalAmount());
+            LocalDate base = order.getOrderDate() == null ? LocalDate.now() : order.getOrderDate();
+            receivable.setDueDate(base.plusDays(30));
+            receivable.setDeptId(order.getDeptId());
+            receivable.setRemark("由销售订单 " + order.getOrderNo() + " 确认时生成");
+            receivableService.createReceivable(receivable);
+        }
         return getOrder(id);
     }
 
