@@ -7,6 +7,7 @@
     :columns="columns"
     :form-fields="formFields"
     :extra-filters="extraFilters"
+    :status-options="statusOptions"
     :default-form="defaultForm"
     search-placeholder="员工编号 / 姓名"
   />
@@ -65,6 +66,11 @@ const formFields = computed(() => [
   },
   { prop: 'remark', label: '备注', type: 'textarea' },
 ])
+
+const statusOptions = [
+  { value: 0, label: '未发放' },
+  { value: 1, label: '已发放' },
+]
 
 const extraFilters = computed(() => [
   { prop: 'employeeId', label: '员工', options: employeeOptions.value },

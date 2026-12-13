@@ -489,7 +489,7 @@ curl -s -X POST http://localhost:8084/api/auth/login \
 
 ### 19.1 全局
 
-- [ ] **列表筛选失效（P0）**：`erpVue/src/api/*.ts` 的列表接口写成 `request.get(url, params)`，axios 第二参数是 config，查询参数实际未发送。改为 `request.get(url, { params })` 或在 `request.ts` 增加统一 `get` 包装；覆盖关键词、状态、部门、日期等全部筛选条件。
+- [x] **列表筛选失效（P0）**：已修复系统管理、基础数据、员工与排班的列表接口（改为 `request.get(url, { params })`），并补齐 HR 状态筛选选项；采购/库存/生产/财务/销售模块此前已正确。
 - [ ] 列表默认排序、分页大小记忆、查询条件回填 URL。
 - [ ] 全局加载态、空数据提示、错误提示统一。
 

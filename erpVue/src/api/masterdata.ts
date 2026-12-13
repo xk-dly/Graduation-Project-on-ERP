@@ -207,12 +207,12 @@ export function deleteCodingRule(id: number) {
   return request.delete<void>(`/masterdata/coding-rules/${id}`)
 }
 export function generateCode(targetType: string) {
-  return request.get<string>('/masterdata/coding-rules/generate', { targetType })
+  return request.get<string>('/masterdata/coding-rules/generate', { params: { targetType } })
 }
 
 // ---------- 物料 ----------
 export function pageItems(params: Record<string, any>) {
-  return request.get<MasterPage<ItemVO>>('/masterdata/items', params)
+  return request.get<MasterPage<ItemVO>>('/masterdata/items', { params })
 }
 export function createItem(data: any) {
   return request.post<ItemVO>('/masterdata/items', data)
@@ -257,7 +257,7 @@ export async function importItems(file: File): Promise<ImportResultVO> {
 
 // ---------- BOM ----------
 export function pageBoms(params: Record<string, any>) {
-  return request.get<MasterPage<BomVO>>('/masterdata/boms', params)
+  return request.get<MasterPage<BomVO>>('/masterdata/boms', { params })
 }
 export function getBom(id: number) {
   return request.get<BomVO>(`/masterdata/boms/${id}`)
@@ -274,7 +274,7 @@ export function deleteBom(id: number) {
 
 // ---------- 工序 ----------
 export function pageProcesses(params: Record<string, any>) {
-  return request.get<MasterPage<ProcessVO>>('/masterdata/processes', params)
+  return request.get<MasterPage<ProcessVO>>('/masterdata/processes', { params })
 }
 export function createProcess(data: any) {
   return request.post<ProcessVO>('/masterdata/processes', data)
@@ -288,7 +288,7 @@ export function deleteProcess(id: number) {
 
 // ---------- 工艺路线 ----------
 export function pageRoutes(params: Record<string, any>) {
-  return request.get<MasterPage<ProcessRouteVO>>('/masterdata/process-routes', params)
+  return request.get<MasterPage<ProcessRouteVO>>('/masterdata/process-routes', { params })
 }
 export function createRoute(data: any) {
   return request.post<ProcessRouteVO>('/masterdata/process-routes', data)
@@ -302,7 +302,7 @@ export function deleteRoute(id: number) {
 
 // ---------- 工作中心 ----------
 export function pageWorkCenters(params: Record<string, any>) {
-  return request.get<MasterPage<WorkCenterVO>>('/masterdata/work-centers', params)
+  return request.get<MasterPage<WorkCenterVO>>('/masterdata/work-centers', { params })
 }
 export function createWorkCenter(data: any) {
   return request.post<WorkCenterVO>('/masterdata/work-centers', data)
@@ -316,7 +316,7 @@ export function deleteWorkCenter(id: number) {
 
 // ---------- 供应商 ----------
 export function pageSuppliers(params: Record<string, any>) {
-  return request.get<MasterPage<SupplierVO>>('/masterdata/suppliers', params)
+  return request.get<MasterPage<SupplierVO>>('/masterdata/suppliers', { params })
 }
 export function createSupplier(data: any) {
   return request.post<SupplierVO>('/masterdata/suppliers', data)
@@ -330,7 +330,7 @@ export function deleteSupplier(id: number) {
 
 // ---------- 仓库 ----------
 export function pageWarehouses(params: Record<string, any>) {
-  return request.get<MasterPage<WarehouseVO>>('/masterdata/warehouses', params)
+  return request.get<MasterPage<WarehouseVO>>('/masterdata/warehouses', { params })
 }
 export function createWarehouse(data: any) {
   return request.post<WarehouseVO>('/masterdata/warehouses', data)
@@ -344,7 +344,7 @@ export function deleteWarehouse(id: number) {
 
 // ---------- 库位 ----------
 export function pageLocations(params: Record<string, any>) {
-  return request.get<MasterPage<WarehouseLocationVO>>('/masterdata/warehouse-locations', params)
+  return request.get<MasterPage<WarehouseLocationVO>>('/masterdata/warehouse-locations', { params })
 }
 export function createLocation(data: any) {
   return request.post<WarehouseLocationVO>('/masterdata/warehouse-locations', data)

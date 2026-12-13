@@ -100,7 +100,7 @@ export interface PermissionDiffVO {
 
 // ---------- 用户 ----------
 export function pageUsers(params: Record<string, any>) {
-  return request.get<PageResult<UserVO>>('/system/users', params)
+  return request.get<PageResult<UserVO>>('/system/users', { params })
 }
 export function getUser(id: number) {
   return request.get<UserVO>(`/system/users/${id}`)
@@ -183,5 +183,5 @@ export function deleteDept(id: number) {
 
 // ---------- 日志 ----------
 export function pageLogs(params: Record<string, any>) {
-  return request.get<PageResult<LogVO>>('/system/logs', params)
+  return request.get<PageResult<LogVO>>('/system/logs', { params })
 }

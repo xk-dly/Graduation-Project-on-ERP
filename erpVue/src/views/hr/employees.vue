@@ -7,6 +7,7 @@
     :columns="columns"
     :form-fields="formFields"
     :extra-filters="extraFilters"
+    :status-options="statusOptions"
     :default-form="defaultForm"
     search-placeholder="员工编号 / 姓名 / 手机号"
   />
@@ -34,6 +35,11 @@ const api = {
   update: updateEmployee,
   delete: deleteEmployee,
 }
+
+const statusOptions = [
+  { value: 1, label: '在职' },
+  { value: 0, label: '离职' },
+]
 
 const genderText = (row) => (row.gender === 0 ? '女' : '男')
 const statusText = (row) => (row.status === 1 ? '在职' : '离职')

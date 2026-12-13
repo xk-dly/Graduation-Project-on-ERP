@@ -160,7 +160,7 @@ export interface SalaryVO {
 
 // ---------- 职位 ----------
 export function pagePositions(params: Record<string, any>) {
-  return request.get<HrPage<PositionVO>>('/hr/positions', params)
+  return request.get<HrPage<PositionVO>>('/hr/positions', { params })
 }
 export function createPosition(data: any) {
   return request.post<PositionVO>('/hr/positions', data)
@@ -174,7 +174,7 @@ export function deletePosition(id: number) {
 
 // ---------- 员工 ----------
 export function pageEmployees(params: Record<string, any>) {
-  return request.get<HrPage<EmployeeVO>>('/hr/employees', params)
+  return request.get<HrPage<EmployeeVO>>('/hr/employees', { params })
 }
 export function createEmployee(data: any) {
   return request.post<EmployeeVO>('/hr/employees', data)
@@ -188,7 +188,7 @@ export function deleteEmployee(id: number) {
 
 // ---------- 班次 ----------
 export function pageShifts(params: Record<string, any>) {
-  return request.get<HrPage<ShiftVO>>('/hr/shifts', params)
+  return request.get<HrPage<ShiftVO>>('/hr/shifts', { params })
 }
 export function createShift(data: any) {
   return request.post<ShiftVO>('/hr/shifts', data)
@@ -202,7 +202,7 @@ export function deleteShift(id: number) {
 
 // ---------- 班组 ----------
 export function pageTeams(params: Record<string, any>) {
-  return request.get<HrPage<TeamVO>>('/hr/teams', params)
+  return request.get<HrPage<TeamVO>>('/hr/teams', { params })
 }
 export function createTeam(data: any) {
   return request.post<TeamVO>('/hr/teams', data)
@@ -225,7 +225,7 @@ export function removeTeamMember(id: number, employeeId: number) {
 
 // ---------- 排班 ----------
 export function pageSchedulePlans(params: Record<string, any>) {
-  return request.get<HrPage<SchedulePlanVO>>('/hr/schedules/plans', params)
+  return request.get<HrPage<SchedulePlanVO>>('/hr/schedules/plans', { params })
 }
 export function getSchedulePlan(id: number) {
   return request.get<SchedulePlanVO>(`/hr/schedules/plans/${id}`)
@@ -248,7 +248,7 @@ export function applySchedule(data: any) {
 
 // ---------- 考勤 ----------
 export function pageAttendance(params: Record<string, any>) {
-  return request.get<HrPage<AttendanceVO>>('/hr/attendance', params)
+  return request.get<HrPage<AttendanceVO>>('/hr/attendance', { params })
 }
 export function createAttendance(data: any) {
   return request.post<AttendanceVO>('/hr/attendance', data)
@@ -262,7 +262,7 @@ export function deleteAttendance(id: number) {
 
 // ---------- 工资 ----------
 export function pageSalaries(params: Record<string, any>) {
-  return request.get<HrPage<SalaryVO>>('/hr/salaries', params)
+  return request.get<HrPage<SalaryVO>>('/hr/salaries', { params })
 }
 export function createSalary(data: any) {
   return request.post<SalaryVO>('/hr/salaries', data)

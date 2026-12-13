@@ -7,6 +7,7 @@
     :columns="columns"
     :form-fields="formFields"
     :extra-filters="extraFilters"
+    :status-options="statusOptions"
     :default-form="defaultForm"
     search-placeholder="员工编号 / 姓名"
   />
