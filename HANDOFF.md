@@ -1,0 +1,215 @@
+# HANDOFF — ERP 毕业设计项目续接说明
+
+> **下一轮对话先读本文件。** 这里汇总了跨上下文必须保留的信息：需求决策、当前进度、运行方式、数据库/代码状态、已知问题和下一步。
+> 最后更新：2026-12-13 · 分支：`claude/db-schema-requirements-4d09f7` · 最新提交：`1f9a044`
+
+---
+
+## 1. 当前状态（最重要）
+
+- 阶段 1（`erp_v2` 数据库）已完成。
+- 阶段 2（系统管理后端）已完成。
+- 阶段 3（系统管理前端）已完成。
+- 阶段 4（基础数据：分类、物料、BOM、工序、工艺路线、工作中心、供应商、仓库、库位、编码规则、Excel 导入）已完成。
+- 阶段 5（员工与排班：职位、员工、班次、班组/成员、排班计划/明细、智能排班、考勤、工资）已完成。
+- **当前用户正在验收阶段 5，尚未确认进入阶段 6。下一轮不要直接开始阶段 6，先等用户验收结论。**
+- 阶段 6 计划：采购管理（采购申请/审批、采购订单/变更、到货验收、历史价格）。
+
+---
+
+## 2. 已确认的需求决策（Q1-Q25 摘要）
+
+| 决策 | 内容 |
+|------|------|
+| Q1 | 先做“数据库 + 系统管理”，其余模块按阶段推进 |
+| Q2 | 新建 `erp_v2` 并行，旧 `erp` 库保持不动 |
+| Q3 | 允许删除无用表/重构字段，并同步前后端 |
+| Q4 | 本机实际建库、启动后端/前端、逐模块联调 |
+| Q5 | 最终只做根目录 `README.md`，每模块介绍，未完成留空 |
+| Q6 | 先出完整方案文档并确认，再分阶段实施、每阶段停下验收 |
+| Q7 | 系统管理阶段做任务书模块 1+2+3 |
+| Q8 | 一次性设计九大模块完整目标模型（65 张表） |
+| Q9 | 自研 JWT + 拦截器 + AOP 日志，不用 Spring Security |
+| Q10 | `erp_v2` 重新生成演示数据；旧 `erp` 不动 |
+| Q11 | BIGINT 主键 + 审计字段 + 主数据软删除 + `sys_*` 系统表；另加 `record_id` |
+| Q12 | 严格 MVC：Controller → IService → ServiceImpl → Mapper；自动化优先 Service 层 |
+| Q13 | **A**：内部外键用 `id`，对外 API/前端用 `record_id` |
+| Q14 | **B**：五级数据权限（全部/本部门/本部门及以下/本人/自定义） |
+| Q15 | **A**：后端菜单树 + 前端动态路由 + `v-permission` + 接口注解 |
+| Q16 | **A**：销售模块保留为附加模块，暂不优先开发 |
+| Q17 | **A**：单据简单审批（status + audited_by/audited_at/audit_remark） |
+| Q18 | JWT 双 token 无感认证（access 30min + refresh 7d + 轮换 + `sys_user_token`，无 Redis） |
+| Q19 | 65 张表（保留 `bom_item`、`work_centers`、`purchase_order_changes`、`production_equipment`、销售 3 张） |
+| Q20 | 阶段一验收清单全部真实可用 |
+| Q21 | 新建 Mermaid ER 图 `erp/docs/ER_DIAGRAM.md`，不更新旧图 |
+| Q22 | 尽量用 MyBatis-Plus 减少代码；严格 MVC；必须使用 VO/DTO |
+| Q23 | 不做截图；README 用文字写操作路径 |
+| Q24 | 非必要不产出图片 |
+| Q25 | `application.yaml` 允许明文，但从 git 取消追踪；本地指向 `erp_v2`，不新建 profile |
+
+---
+
+## 3. 运行环境与当前进程
+
+| 项目 | 说明 |
+|------|------|
+| 后端 | `http://localhost:8084`，当前后台任务 id `bu1n8p1v4`（运行 HR 版本 jar） |
+| 前端 | `http://localhost:5174`，后台任务 id `bj597d2f1`（worktree 的 Vite） |
+| 用户自己的前端 | `http://localhost:5173`，来自主目录旧前端，**未动** |
+| 数据库 | 本机 MySQL 8.0.42，库 `erp_v2`；账号 `root/****`（口令见本地 `application.yaml`，不要写进仓库） |
+| JDK | 编译/启动必须 JDK 17：`export JAVA_HOME="/c/Program Files/Java/jdk-17.0.2"`（本机默认 `JAVA_HOME` 是 JDK 8） |
+
+### 启动命令
+
+```bash
+export JAVA_HOME="/c/Program Files/Java/jdk-17.0.2"
+export PATH="$JAVA_HOME/bin:$PATH"
+cd erp
+./mvnw -q clean package -Dmaven.test.skip=true
+java -jar target/erp-0.0.1-SNAPSHOT.jar
+```
+
+```bash
+cd erpVue
+npm run dev -- --port 5174 --strictPort
+```
+
+> 前端 `node_modules` 位于 worktree 的 `erpVue/node_modules`，已安装。
+
+---
+
+## 4. 数据库状态
+
+- 库：`erp_v2`，**65 张表 + 4 个视图**。
+- 建库脚本：`erp/src/main/resources/sql/erp_v2/`
+  - `00_database.sql` ~ `11_constraints.sql`
+  - `20_seed_system.sql`、`21_seed_demo.sql`
+  - `22_seed_masterdata_permissions.sql`、`23_active_code_unique.sql`
+  - `24_seed_hr_permissions.sql`、`25_active_code_hr.sql`
+  - `23b_active_code_unique_remaining.sql` 只用于修复“执行 23 时在 BOM 外键处中断”的已有库，新库不需要。
+  - `99_drop_all.sql`
+- 种子数据：9 部门、7 用户、5 角色、**123 权限**、10 员工、10 职位、10 物料、4 BOM、5 工序、10 工艺路线、3 工作中心、3 供应商、3 仓库、5 库位、4 编码规则、3 班次、3 班组、5 班组成员、1 排班计划/3 明细、3 考勤、3 工资。
+- 主数据软删除编码复用：`active_*` 生成列 + 唯一索引（`23`、`25`）。
+- 旧 `erp` 库未写入、未删除。
+
+### 关键表/模块
+
+- 系统：11 张（user/role/permission/dept/token/log 等）。
+- 基础数据：11 张（分类/编码规则/物料/BOM/工序/路线/工作中心/供应商/仓库/库位）。
+- HR：9 张（职位/员工/班次/班组/成员/排班计划/明细/考勤/工资）。
+- 采购/库存/生产/财务表已建，但代码未实现（阶段 6-9）。
+
+---
+
+## 5. 后端代码状态
+
+技术栈：Spring Boot **4.0.5**、Java 17、MyBatis-Plus 3.5.16、MySQL 8、Lombok、POI 4.1.2、spring-security-crypto、aspectjweaver、mybatis-plus-jsqlparser。
+
+### 包结构
+
+- `com.sistaaa.erp.common`：Result 辅助、分页、record_id、token hash、MyBatis 填充/分页、WebMvc、BCrypt。
+- `com.sistaaa.erp.security`：JWT、LoginUser/Context、AuthInterceptor、@RequiresPermission、@OperationLog + AOP、DataScopeHelper。
+- `com.sistaaa.erp.system`：系统管理（用户/角色/权限/部门/授权/日志）。
+- `com.sistaaa.erp.masterdata`：基础数据（10 个 Controller）。
+- `com.sistaaa.erp.hr`：员工与排班（7 个 Controller）。
+- 旧的 `com.sistaaa.erp.controller/service/mapper/entity` 仍保留但属于旧版，未适配 `erp_v2`，不要使用。
+
+### 已实现能力
+
+- 登录/退出/refresh/me/menus/改密；JWT 双 token。
+- 用户/角色/权限/部门/授权/数据权限/操作日志。
+- 基础数据 CRUD、BOM 主表+明细、Excel 模板/导入。
+- HR CRUD、班组/成员、排班计划/明细、智能排班建议/应用/冲突校验、考勤、工资自动实发计算。
+
+### 重要坑/约定
+
+- 新 Controller/Service/Mapper 如与旧类同名，必须显式命名或改名；已处理 `BomController`、`BomServiceImpl`、`MasterBomMapper`、`HrSalaryMapper`、`hrSalaryController` 等。
+- Excel 导入错误消息必须清洗换行并 JSON 转义，否则 `import_batches.error_detail` JSON 列会失败。
+- `application.yaml` 已 gitignore；本地指向 `erp_v2`，含 JWT 配置与 multipart 10MB。
+- 所有新表沿用 `record_id` + `BaseEntity` 审计/软删除约定；无软删除的表（bom_item/排班明细/考勤/工资）使用普通 Entity。
+
+---
+
+## 6. 前端代码状态
+
+- Vue3 + Vite + Element Plus + Pinia + Vue Router + axios。
+- 登录页、注册页、动态菜单/路由、`v-permission`、401 自动 refresh、403/404、ComingSoon。
+- 系统管理页面：用户/角色/权限/部门/日志。
+- 基础数据页面：分类/物料/BOM/工序/路线/工作中心/供应商/仓库/库位/编码规则/导入。
+- HR 页面：员工/职位/班次/班组/排班/考勤/工资。
+- 通用 CRUD 组件：`src/components/masterdata/SimpleCrudPage.vue`（支持 input/number/select/treeSelect/switch/textarea/date/time/datetime）。
+- API：`src/api/auth.ts`、`system.ts`、`masterdata.ts`、`hr.ts`。
+- 动态路由映射：`src/router/dynamic.js`。
+- 未实现模块（采购/库存/生产/财务）显示 ComingSoon。
+
+---
+
+## 7. Git
+
+- 分支：`claude/db-schema-requirements-4d09f7`
+- 远程：`git@github.com:xk-dly/Graduation-Project-on-ERP.git`（SSH 已配置）
+- 关键提交：
+  - `db0bf0d` 数据库设计/决策笔记
+  - `6506554` 表清单必要性
+  - `d2e5f21` 表清单确认
+  - `5bc05d8` v1.0 方案
+  - `f9d02de` 方案补充约定
+  - `b1c88bf` application.yaml 取消追踪 + erp_v2
+  - `26f4d10` 系统管理后端
+  - `8a468c4` 系统管理前端
+  - `ee48c11` 基础数据
+  - `1f9a044` 员工与排班
+
+---
+
+## 8. 阶段验收记录（摘要）
+
+- 阶段 3：登录/动态菜单/用户角色权限部门日志页面/按钮权限/数据权限，Playwright 通过。
+- 阶段 4：11 个基础数据页面、Excel 模板/导入（成功 1 失败 1）、BOM 主明细、供应商/物料 UI 增删，无控制台错误。
+- 阶段 5：7 个 HR 页面、智能排班生成 8 条建议、应用计划、员工同日冲突校验、班组成员、排班详情保存，无控制台错误。
+
+---
+
+## 9. 下一步：阶段 6 采购管理（等用户验收阶段 5 后开始）
+
+### 任务书要求
+
+1. 采购申请：需求申请与审批。
+2. 采购订单：下单、变更与状态跟踪。
+3. 到货与入库：到货登记、验收与入库。
+4. 历史价格：按物料与供应商记录历次采购价格。
+
+### 已有表
+
+- `purchase_requisitions` + `purchase_requisition_items`
+- `purchase_orders` + `po_items`
+- `purchase_order_changes`
+- `goods_receipts` + `goods_receipt_items`
+- `supplier_prices`
+
+### 计划
+
+- 后端新增 `com.sistaaa.erp.purchase` 包：Entity/Mapper/Service/Impl/Controller/DTO/VO。
+- 前端新增 `/purchase/requisitions`、`/purchase/orders`、`/purchase/receipts`、`/purchase/supplierPrices` 页面与 `api/purchase.ts`。
+- 权限：`purchase:*` 菜单 401-404 已存在；新增按钮权限（migration 26）并分配给 role 1/2。
+- 到货验收生成入库单可在阶段 7 做联动；阶段 6 先实现到货验收单本身。
+- 历史价格在采购订单确认/到货时写入，也可手工维护。
+- 完成后更新 README/NOTES、commit+push，停下等用户验收。
+
+### 后续阶段
+
+- 阶段 7 库存：入库/出库/盘点/预警。
+- 阶段 8 生产：工单/BOM 展开领料/报工/完工入库/统计。
+- 阶段 9 成本财务：材料/人工/制造费用/订单成本/库存价值/收支报表。
+- 阶段 10 销售适配 + 总验收。
+
+---
+
+## 10. 续接检查清单
+
+1. 读本文件 + `NOTES.md`（最新进度）+ `README.md`（模块/API）+ `PLAN.md`。
+2. `git status` / `git log` 确认分支和最新提交。
+3. 确认用户是否已验收阶段 5；未确认不要开始阶段 6。
+4. 若后端/前端进程已停止，按第 3 节命令重启（JDK 17）。
+5. 开始阶段 6 前，先更新 `NOTES.md` 记录阶段 5 验收结论。
+6. 不要提交 `application.yaml`；不要把数据库口令写进仓库。

@@ -4,7 +4,8 @@
 > 每完成一步都会同步更新本文件。**本轮（第 1 轮）只做调研和提问，不修改任何代码文件。**
 
 - 任务来源：`C:\Project\springboot\taskList.txt`（毕业设计要求，9 大功能模块）
-- 核心文档：本笔记｜[DB_DESIGN.md](DB_DESIGN.md)（数据库设计）｜[TABLE_JUSTIFICATION.md](TABLE_JUSTIFICATION.md)（逐表必要性）｜[PLAN.md](PLAN.md)（完整实施方案）
+- 核心文档：本笔记｜[HANDOFF.md](HANDOFF.md)（跨上下文续接说明）｜[DB_DESIGN.md](DB_DESIGN.md)（数据库设计）｜[TABLE_JUSTIFICATION.md](TABLE_JUSTIFICATION.md)（逐表必要性）｜[PLAN.md](PLAN.md)（完整实施方案）
+- **当前状态：阶段 1-5 已完成；用户正在验收阶段 5，尚未确认进入阶段 6。下一轮先读 [HANDOFF.md](HANDOFF.md)。**
 - 工作目录（本会话所在的 git worktree）：`C:\Project\springboot\.claude\worktrees\db-schema-requirements-4d09f7`
 - 当前分支：`claude/db-schema-requirements-4d09f7`
 - 记录日期：2026-12-13
