@@ -62,7 +62,7 @@
     </el-card>
 
     <el-card shadow="never">
-      <el-table v-loading="loading" :data="list" stripe :row-key="idKey">
+      <el-table v-loading="loading" :data="list" stripe :row-key="idKey" empty-text="暂无数据">
         <el-table-column
           v-for="col in columns"
           :key="col.prop || col.label"
@@ -245,7 +245,8 @@ const loading = ref(false)
 const list = ref([])
 const total = ref(0)
 const page = ref(1)
-const pageSize = ref(10)
+const storedPageSize = Number(localStorage.getItem('erp.pageSize'))
+const pageSize = ref(storedPageSize > 0 ? storedPageSize : 10)
 const query = reactive({ keyword: '', status: null })
 for (const filter of props.extraFilters) {
   query[filter.prop] = null
@@ -286,6 +287,7 @@ function resetQuery() {
 }
 function onSizeChange(size) {
   pageSize.value = size
+  localStorage.setItem('erp.pageSize', String(size))
   page.value = 1
   load()
 }
