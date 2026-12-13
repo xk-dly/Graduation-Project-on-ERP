@@ -1,0 +1,366 @@
+package com.sistaaa.erp.sales.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sistaaa.erp.common.PageResult;
+import com.sistaaa.erp.common.RecordIdGenerator;
+import com.sistaaa.erp.exception.ServiceException;
+import com.sistaaa.erp.hr.entity.Employee;
+import com.sistaaa.erp.hr.service.EmployeeService;
+import com.sistaaa.erp.masterdata.entity.Item;
+import com.sistaaa.erp.masterdata.service.CodingRuleService;
+import com.sistaaa.erp.masterdata.service.ItemService;
+import com.sistaaa.erp.sales.dto.SalesOrderDTO;
+import com.sistaaa.erp.sales.dto.SalesQueryDTO;
+import com.sistaaa.erp.sales.dto.SoItemDTO;
+import com.sistaaa.erp.sales.entity.Customer;
+import com.sistaaa.erp.sales.entity.SalesOrder;
+import com.sistaaa.erp.sales.entity.SoItem;
+import com.sistaaa.erp.sales.mapper.CustomerMapper;
+import com.sistaaa.erp.sales.mapper.SalesOrderMapper;
+import com.sistaaa.erp.sales.mapper.SoItemMapper;
+import com.sistaaa.erp.sales.service.SalesOrderService;
+import com.sistaaa.erp.sales.vo.SalesOrderVO;
+import com.sistaaa.erp.sales.vo.SoItemVO;
+import com.sistaaa.erp.security.LoginUser;
+import com.sistaaa.erp.security.LoginUserContext;
+import com.sistaaa.erp.system.entity.SysDept;
+import com.sistaaa.erp.system.service.SysDeptService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Service
+public class SalesOrderServiceImpl extends ServiceImpl<SalesOrderMapper, SalesOrder>
+        implements SalesOrderService {
+
+    private static final String[] STATUS_TEXT = {"待确认", "已确认", "部分发货", "已完成", "已取消"};
+
+    private final SoItemMapper itemMapper;
+    private final CustomerMapper customerMapper;
+    private final ItemService itemService;
+    private final EmployeeService employeeService;
+    private final SysDeptService deptService;
+    private final CodingRuleService codingRuleService;
+
+    public SalesOrderServiceImpl(SoItemMapper itemMapper,
+                                 CustomerMapper customerMapper,
+                                 ItemService itemService,
+                                 EmployeeService employeeService,
+                                 SysDeptService deptService,
+                                 CodingRuleService codingRuleService) {
+        this.itemMapper = itemMapper;
+        this.customerMapper = customerMapper;
+        this.itemService = itemService;
+        this.employeeService = employeeService;
+        this.deptService = deptService;
+        this.codingRuleService = codingRuleService;
+    }
+
+    @Override
+    public PageResult<SalesOrderVO> pageOrders(SalesQueryDTO query) {
+        QueryWrapper<SalesOrder> wrapper = new QueryWrapper<>();
+        if (StringUtils.hasText(query.getKeyword())) {
+            wrapper.like("order_no", query.getKeyword().trim());
+        }
+        if (query.getStatus() != null) {
+            wrapper.eq("status", query.getStatus());
+        }
+        if (query.getCustomerId() != null) {
+            wrapper.eq("customer_id", query.getCustomerId());
+        }
+        if (query.getStartDate() != null) {
+            wrapper.ge("order_date", query.getStartDate());
+        }
+        if (query.getEndDate() != null) {
+            wrapper.le("order_date", query.getEndDate());
+        }
+        wrapper.orderByDesc("id");
+        Page<SalesOrder> result = page(new Page<>(query.getPage(), query.getPageSize()), wrapper);
+        List<SalesOrder> rows = result.getRecords();
+
+        Map<Long, Customer> customers = loadCustomers(rows.stream()
+                .map(SalesOrder::getCustomerId).collect(Collectors.toSet()));
+        Map<Long, List<SoItem>> items = loadItems(rows.stream()
+                .map(SalesOrder::getId).collect(Collectors.toSet()));
+        Map<Long, Item> itemMap = loadItemsMaster(items.values().stream()
+                .flatMap(Collection::stream).map(SoItem::getItemId).collect(Collectors.toSet()));
+        Map<Long, Employee> employees = loadEmployees(rows.stream()
+                .map(SalesOrder::getOperatorId).collect(Collectors.toSet()));
+        Map<Long, SysDept> depts = loadDepts(rows.stream()
+                .map(SalesOrder::getDeptId).collect(Collectors.toSet()));
+
+        List<SalesOrderVO> list = rows.stream()
+                .map(row -> toVO(row, items.getOrDefault(row.getId(), List.of()),
+                        customers, itemMap, employees, depts))
+                .toList();
+        return new PageResult<>(list, result.getTotal(), result.getCurrent(), result.getSize());
+    }
+
+    @Override
+    public SalesOrderVO getOrder(Long id) {
+        SalesOrder order = getById(id);
+        if (order == null) {
+            throw new ServiceException("销售订单不存在");
+        }
+        List<SoItem> items = itemMapper.selectList(new QueryWrapper<SoItem>()
+                .eq("order_id", id).orderByAsc("id"));
+        Map<Long, Item> itemMap = loadItemsMaster(items.stream()
+                .map(SoItem::getItemId).collect(Collectors.toSet()));
+        return toVO(order, items,
+                loadCustomers(Set.of(order.getCustomerId())), itemMap,
+                loadEmployees(Set.of(order.getOperatorId() == null ? 0L : order.getOperatorId())),
+                loadDepts(Set.of(order.getDeptId() == null ? 0L : order.getDeptId())));
+    }
+
+    @Override
+    @Transactional
+    public SalesOrderVO createOrder(SalesOrderDTO dto) {
+        Customer customer = customerMapper.selectById(dto.getCustomerId());
+        if (customer == null) {
+            throw new ServiceException("客户不存在");
+        }
+        if (customer.getStatus() != null && customer.getStatus() != 1) {
+            throw new ServiceException("客户已停用");
+        }
+        SalesOrder order = new SalesOrder();
+        String no = dto.getOrderNo();
+        if (!StringUtils.hasText(no)) {
+            no = codingRuleService.generateCode("sales_orders");
+        }
+        if (count(new QueryWrapper<SalesOrder>().eq("order_no", no)) > 0) {
+            throw new ServiceException("销售订单号已存在");
+        }
+        order.setRecordId(RecordIdGenerator.generate("sales_orders", no));
+        order.setOrderNo(no);
+        apply(order, dto);
+        order.setStatus(0);
+        save(order);
+        BigDecimal total = saveItems(order.getId(), dto);
+        order.setTotalAmount(total);
+        updateById(order);
+        return getOrder(order.getId());
+    }
+
+    @Override
+    @Transactional
+    public SalesOrderVO updateOrder(Long id, SalesOrderDTO dto) {
+        SalesOrder order = getById(id);
+        if (order == null) {
+            throw new ServiceException("销售订单不存在");
+        }
+        if (order.getStatus() != 0) {
+            throw new ServiceException("只有待确认的销售订单可以修改");
+        }
+        if (customerMapper.selectById(dto.getCustomerId()) == null) {
+            throw new ServiceException("客户不存在");
+        }
+        if (StringUtils.hasText(dto.getOrderNo()) && !dto.getOrderNo().equals(order.getOrderNo())
+                && count(new QueryWrapper<SalesOrder>().eq("order_no", dto.getOrderNo())) > 0) {
+            throw new ServiceException("销售订单号已存在");
+        }
+        if (StringUtils.hasText(dto.getOrderNo())) {
+            order.setOrderNo(dto.getOrderNo());
+        }
+        apply(order, dto);
+        updateById(order);
+        itemMapper.delete(new QueryWrapper<SoItem>().eq("order_id", id));
+        BigDecimal total = saveItems(id, dto);
+        order.setTotalAmount(total);
+        updateById(order);
+        return getOrder(id);
+    }
+
+    @Override
+    @Transactional
+    public void deleteOrder(Long id) {
+        SalesOrder order = getById(id);
+        if (order == null) {
+            throw new ServiceException("销售订单不存在");
+        }
+        if (order.getStatus() != 0 && order.getStatus() != 4) {
+            throw new ServiceException("只有待确认或已取消的销售订单可以删除");
+        }
+        itemMapper.delete(new QueryWrapper<SoItem>().eq("order_id", id));
+        removeById(id);
+    }
+
+    @Override
+    @Transactional
+    public SalesOrderVO confirmOrder(Long id) {
+        SalesOrder order = getById(id);
+        if (order == null) {
+            throw new ServiceException("销售订单不存在");
+        }
+        if (order.getStatus() != 0) {
+            throw new ServiceException("只有待确认的销售订单可以确认");
+        }
+        order.setStatus(1);
+        updateById(order);
+        return getOrder(id);
+    }
+
+    @Override
+    @Transactional
+    public SalesOrderVO cancelOrder(Long id) {
+        SalesOrder order = getById(id);
+        if (order == null) {
+            throw new ServiceException("销售订单不存在");
+        }
+        if (order.getStatus() != 0 && order.getStatus() != 1) {
+            throw new ServiceException("只有待确认或已确认的销售订单可以取消");
+        }
+        order.setStatus(4);
+        updateById(order);
+        return getOrder(id);
+    }
+
+    private void apply(SalesOrder order, SalesOrderDTO dto) {
+        LoginUser user = LoginUserContext.getOrThrow();
+        order.setCustomerId(dto.getCustomerId());
+        order.setOrderDate(dto.getOrderDate() == null ? LocalDate.now() : dto.getOrderDate());
+        order.setExpectedDate(dto.getExpectedDate());
+        order.setDeptId(dto.getDeptId() == null ? user.getDeptId() : dto.getDeptId());
+        order.setOperatorId(dto.getOperatorId() == null ? user.getEmployeeId() : dto.getOperatorId());
+        order.setRemark(dto.getRemark());
+    }
+
+    private BigDecimal saveItems(Long orderId, SalesOrderDTO dto) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (SoItemDTO dtoItem : dto.getItems()) {
+            Item item = itemService.getById(dtoItem.getItemId());
+            if (item == null) {
+                throw new ServiceException("物料不存在: " + dtoItem.getItemId());
+            }
+            SoItem row = new SoItem();
+            row.setRecordId(RecordIdGenerator.generate("so_items",
+                    orderId + "|" + dtoItem.getItemId() + "|" + System.nanoTime()));
+            row.setOrderId(orderId);
+            row.setItemId(dtoItem.getItemId());
+            row.setQuantity(dtoItem.getQuantity());
+            row.setUnitPrice(dtoItem.getUnitPrice());
+            BigDecimal amount = dtoItem.getUnitPrice().multiply(dtoItem.getQuantity())
+                    .setScale(2, RoundingMode.HALF_UP);
+            row.setAmount(amount);
+            row.setShippedQuantity(BigDecimal.ZERO);
+            row.setRemark(dtoItem.getRemark());
+            itemMapper.insert(row);
+            total = total.add(amount);
+        }
+        return total;
+    }
+
+    private Map<Long, Customer> loadCustomers(Set<Long> ids) {
+        if (ids.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return customerMapper.selectBatchIds(ids).stream()
+                .collect(Collectors.toMap(Customer::getId, Function.identity()));
+    }
+
+    private Map<Long, List<SoItem>> loadItems(Set<Long> orderIds) {
+        if (orderIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return itemMapper.selectList(new QueryWrapper<SoItem>()
+                        .in("order_id", orderIds).orderByAsc("id"))
+                .stream().collect(Collectors.groupingBy(SoItem::getOrderId));
+    }
+
+    private Map<Long, Item> loadItemsMaster(Set<Long> ids) {
+        if (ids.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return itemService.listByIds(ids).stream()
+                .collect(Collectors.toMap(Item::getId, Function.identity()));
+    }
+
+    private Map<Long, Employee> loadEmployees(Set<Long> ids) {
+        Set<Long> set = ids.stream().filter(id -> id != null && id > 0).collect(Collectors.toSet());
+        if (set.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return employeeService.listByIds(set).stream()
+                .collect(Collectors.toMap(Employee::getId, Function.identity()));
+    }
+
+    private Map<Long, SysDept> loadDepts(Set<Long> ids) {
+        Set<Long> set = ids.stream().filter(id -> id != null && id > 0).collect(Collectors.toSet());
+        if (set.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return deptService.listByIds(set).stream()
+                .collect(Collectors.toMap(SysDept::getId, Function.identity()));
+    }
+
+    private SalesOrderVO toVO(SalesOrder row,
+                              List<SoItem> items,
+                              Map<Long, Customer> customers,
+                              Map<Long, Item> itemMap,
+                              Map<Long, Employee> employees,
+                              Map<Long, SysDept> depts) {
+        SalesOrderVO vo = new SalesOrderVO();
+        vo.setId(row.getId());
+        vo.setRecordId(row.getRecordId());
+        vo.setOrderNo(row.getOrderNo());
+        vo.setCustomerId(row.getCustomerId());
+        Customer customer = customers.get(row.getCustomerId());
+        vo.setCustomerName(customer == null ? null : customer.getCustomerName());
+        vo.setOrderDate(row.getOrderDate());
+        vo.setExpectedDate(row.getExpectedDate());
+        vo.setTotalAmount(row.getTotalAmount());
+        vo.setStatus(row.getStatus());
+        vo.setStatusText(statusText(row.getStatus()));
+        vo.setDeptId(row.getDeptId());
+        SysDept dept = row.getDeptId() == null ? null : depts.get(row.getDeptId());
+        vo.setDeptName(dept == null ? null : dept.getDeptName());
+        vo.setOperatorId(row.getOperatorId());
+        Employee operator = row.getOperatorId() == null ? null : employees.get(row.getOperatorId());
+        vo.setOperatorName(operator == null ? null : operator.getName());
+        vo.setRemark(row.getRemark());
+        vo.setCreatedAt(row.getCreatedAt());
+        vo.setItemCount(items.size());
+
+        List<SoItemVO> itemVOs = new ArrayList<>();
+        for (SoItem item : items) {
+            SoItemVO itemVO = new SoItemVO();
+            itemVO.setId(item.getId());
+            itemVO.setRecordId(item.getRecordId());
+            itemVO.setItemId(item.getItemId());
+            Item master = itemMap.get(item.getItemId());
+            if (master != null) {
+                itemVO.setItemCode(master.getItemCode());
+                itemVO.setItemName(master.getItemName());
+                itemVO.setUnit(master.getUnit());
+            }
+            itemVO.setQuantity(item.getQuantity());
+            itemVO.setUnitPrice(item.getUnitPrice());
+            itemVO.setAmount(item.getAmount());
+            itemVO.setShippedQuantity(item.getShippedQuantity());
+            itemVO.setRemark(item.getRemark());
+            itemVOs.add(itemVO);
+        }
+        vo.setItems(itemVOs);
+        return vo;
+    }
+
+    private String statusText(Integer status) {
+        if (status == null || status < 0 || status >= STATUS_TEXT.length) {
+            return "-";
+        }
+        return STATUS_TEXT[status];
+    }
+}

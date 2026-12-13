@@ -15,9 +15,10 @@
 - 阶段 6（采购管理：采购申请/审批、采购订单/变更、到货验收、历史价格）已完成并验收。
 - 阶段 7（库存管理：库存查询/预警、入库、出库、盘点、库存流水、采购验收生成入库单）已完成并验收。
 - 阶段 8（生产管理：工单/BOM 展开领料、报工、完工入库、设备、生产统计）已完成并验收。
-- 阶段 9（成本与财务：应收/应付/收付款、工单成本、订单成本、库存价值、经营收支、财务报表）已完成，**等待用户验收**。
+- 阶段 9（成本与财务：应收/应付/收付款、工单成本、订单成本、库存价值、经营收支、财务报表）已完成并验收。
+- 阶段 10（销售附加模块：客户/销售订单/明细 + 生成应收）已完成；全系统 48 个接口、47 个页面回归通过，**等待最终验收**。
 - 用户约定：筛选功能暂不处理，全部阶段完成后再统一优化（见 README 第 19 节）。
-- 阶段 10 计划：销售模块适配（客户/销售订单/明细）+ README 补全 + 全系统总验收。
+- 后续：最终验收；验收后按 README 第 19 节逐模块处理细节优化（筛选修复、算法增强等）。
 
 ---
 
@@ -89,7 +90,7 @@ npm run dev -- --port 5174 --strictPort
   - `00_database.sql` ~ `11_constraints.sql`
   - `20_seed_system.sql`、`21_seed_demo.sql`
   - `22_seed_masterdata_permissions.sql`、`23_active_code_unique.sql`
-  - `24_seed_hr_permissions.sql`、`25_active_code_hr.sql`、`26_seed_purchase_permissions.sql`、`27_seed_inventory_permissions.sql`、`28_seed_production_permissions.sql`、`29_seed_finance_permissions.sql`
+  - `24_seed_hr_permissions.sql`、`25_active_code_hr.sql`、`26_seed_purchase_permissions.sql`、`27_seed_inventory_permissions.sql`、`28_seed_production_permissions.sql`、`29_seed_finance_permissions.sql`、`30_seed_sales_permissions.sql`
   - `23b_active_code_unique_remaining.sql` 只用于修复“执行 23 时在 BOM 外键处中断”的已有库，新库不需要。
   - `99_drop_all.sql`
 - 种子数据：9 部门、7 用户、5 角色、**123 权限**、10 员工、10 职位、10 物料、4 BOM、5 工序、10 工艺路线、3 工作中心、3 供应商、3 仓库、5 库位、4 编码规则、3 班次、3 班组、5 班组成员、1 排班计划/3 明细、3 考勤、3 工资。
@@ -101,7 +102,7 @@ npm run dev -- --port 5174 --strictPort
 - 系统：11 张（user/role/permission/dept/token/log 等）。
 - 基础数据：11 张（分类/编码规则/物料/BOM/工序/路线/工作中心/供应商/仓库/库位）。
 - HR：9 张（职位/员工/班次/班组/成员/排班计划/明细/考勤/工资）。
-- 采购（6）、库存（7）、生产（8）、成本财务（9）已实现；销售表已建，代码未实现（阶段 10）。
+- 全部模块（系统、基础数据、HR、采购 6、库存 7、生产 8、财务 9、销售 10）均已实现，等待最终验收。
 
 ---
 
@@ -120,6 +121,7 @@ npm run dev -- --port 5174 --strictPort
 - `com.sistaaa.erp.inventory`：库存管理（5 个 Controller，库存/流水/入库/出库/盘点）。
 - `com.sistaaa.erp.production`：生产管理（5 个 Controller，工单/报工/完工/设备/统计）。
 - `com.sistaaa.erp.finance`：成本与财务（9 个 Controller，应收/应付/收付款/成本/库存价值/收支/报表）。
+- `com.sistaaa.erp.sales`：销售附加模块（2 个 Controller，客户/销售订单）。
 - 旧的 `com.sistaaa.erp.controller/service/mapper/entity` 仍保留但属于旧版，未适配 `erp_v2`，不要使用。
 
 ### 已实现能力
@@ -171,6 +173,7 @@ npm run dev -- --port 5174 --strictPort
   - `1ec3d02` 阶段 7 库存管理
   - `d97a28e` 阶段 8 生产管理
   - `f6b26d4` 阶段 9 成本与财务
+  - （待提交）阶段 10 销售模块
 
 ---
 
@@ -182,31 +185,30 @@ npm run dev -- --port 5174 --strictPort
 
 ---
 
-## 9. 下一步：阶段 10 销售适配 + 总验收（等用户验收阶段 9 后开始）
+## 9. 收尾：最终验收与细节优化（等用户最终验收）
 
-### 任务书/附带模块要求
+### 状态
 
-- 销售模块作为附加模块（Q16=A）：客户、销售订单、明细；
-- 与 `erp_v2` 对接（现有销售页面/接口是旧版，需替换）；
-- README 补全全部模块；
-- 全系统回归与总验收。
+- 九大模块 + 销售附加模块全部完成，README 已补全；
+- 全系统接口冒烟 48 个 GET 全部 200；
+- UI 全量回归 47 个页面，0 控制台错误。
 
-### 已有表
+### 最终验收建议路径
 
-- `customers`、`sales_orders`、`so_items`
-- 已在阶段 9 提供只读参照接口（销售订单/客户）
+1. 系统管理：登录 → 用户/角色/权限/部门/日志；
+2. 基础数据：分类/物料/BOM/工序/路线/工作中心/供应商/仓库/库位/编码规则/Excel 导入；
+3. 员工与排班：员工/职位/班次/班组/排班/智能排班/考勤/工资；
+4. 采购：申请审批 → 订单 → 确认 → 变更 → 到货验收 → 历史价格；
+5. 库存：入库 → 出库 → 盘点 → 库存查询/预警 → 流水 → 采购验收生成入库单；
+6. 生产：工单/BOM 展开 → 下达/开始 → 报工 → 领料 → 完工入库 → 统计；
+7. 财务：应收/收款 → 应付/付款 → 工单成本核算 → 订单成本 → 库存价值 → 收支 → 报表；
+8. 销售：客户 → 销售订单 → 确认 → 生成应收。
 
-### 计划
+### 验收后的细节优化（README 第 19 节）
 
-- 后端新增 `com.sistaaa.erp.sales` 包：Customer/SalesOrder/SoItem Entity、Mapper、Service/Impl、Controller、DTO/VO。
-  - 客户 CRUD（软删除）；
-  - 销售订单 CRUD（主表 + 明细）、确认/取消、状态跟踪；
-  - 可选：销售订单生成应收（调用 finance 的 ReceivableService 或提供入口）。
-- 前端新增 `/sales/customers`、`/sales/orders` 页面与 `api/sales.ts`；动态路由映射。
-- 权限：菜单 801/802 已存在；新增按钮权限（migration 30）并分配给 role 1/2。
-- README：补全模块 13（销售附加模块）、更新阶段 checklist、补充演示账号与操作路径；清理“未完成”占位。
-- 总验收：登录 → 系统管理 → 基础数据 → HR → 采购 → 库存 → 生产 → 财务 → 销售 全链路回归；整理演示数据与测试记录。
-- 完成后 commit+push，停下等用户最终验收。
+- 全局：修复 `request.get(url, params)` 筛选失效（P0）；
+- 各模块筛选、分页、批量操作、报表导出；
+- 智能排班算法增强、BOM 多层展开、价格趋势图等。
 
 ---
 
@@ -214,7 +216,7 @@ npm run dev -- --port 5174 --strictPort
 
 1. 读本文件 + `NOTES.md`（最新进度）+ `README.md`（模块/API）+ `PLAN.md`。
 2. `git status` / `git log` 确认分支和最新提交。
-3. 确认用户是否已验收阶段 9；未确认不要开始阶段 10。
+3. 确认用户是否已完成最终验收；验收后再开始第 19 节细节优化。
 4. 若后端/前端进程已停止，按第 3 节命令重启（JDK 17）。
-5. 开始阶段 10 前，先更新 `NOTES.md` 记录阶段 9 验收结论。
+5. 开始细节优化前，先更新 `NOTES.md` 记录最终验收结论。
 6. 不要提交 `application.yaml`；不要把数据库口令写进仓库。

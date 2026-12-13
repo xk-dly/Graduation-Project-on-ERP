@@ -44,6 +44,8 @@ const componentMap = {
   '/finance/inventoryCost': () => import('@/views/finance/inventoryCost.vue'),
   '/finance/transactions': () => import('@/views/finance/transactions.vue'),
   '/finance/reports': () => import('@/views/finance/reports.vue'),
+  '/sales/customers': () => import('@/views/sales/customers.vue'),
+  '/sales/orders': () => import('@/views/sales/orders.vue'),
 }
 
 const ComingSoon = () => import('@/views/ComingSoon.vue')

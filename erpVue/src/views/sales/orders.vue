@@ -1,0 +1,514 @@
+<template>
+  <div class="page">
+    <div class="page-head">
+      <div>
+        <h2>销售订单</h2>
+        <p>客户下单、订单明细、确认与应收生成</p>
+      </div>
+      <el-button v-permission="'sales:order:add'" type="primary" :icon="Plus" @click="openCreate">
+        新增销售订单
+      </el-button>
+    </div>
+
+    <el-card shadow="never" class="filter-card">
+      <el-form inline :model="query">
+        <el-form-item label="关键词">
+          <el-input v-model="query.keyword" placeholder="销售单号" clearable style="width: 190px" @keyup.enter="search" />
+        </el-form-item>
+        <el-form-item label="客户">
+          <el-select v-model="query.customerId" clearable filterable placeholder="全部" style="width: 200px">
+            <el-option v-for="item in customerOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="query.status" clearable placeholder="全部" style="width: 130px">
+            <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" :icon="Search" @click="search">查询</el-button>
+          <el-button :icon="Refresh" @click="resetQuery">重置</el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
+
+    <el-card shadow="never">
+      <el-table v-loading="loading" :data="list" stripe row-key="id">
+        <el-table-column prop="orderNo" label="销售单号" min-width="150" />
+        <el-table-column prop="customerName" label="客户" min-width="180" />
+        <el-table-column prop="orderDate" label="下单日期" width="115" />
+        <el-table-column prop="expectedDate" label="预计发货" width="115" />
+        <el-table-column label="订单金额" width="120" align="right">
+          <template #default="{ row }">{{ money(row.totalAmount) }}</template>
+        </el-table-column>
+        <el-table-column prop="itemCount" label="明细数" width="85" align="center" />
+        <el-table-column label="状态" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag :type="statusTag(row.status)" size="small">{{ row.statusText }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="320" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openDetail(row)">详情</el-button>
+            <el-button
+              v-if="row.status === 0"
+              v-permission="'sales:order:edit'"
+              link
+              type="primary"
+              @click="openEdit(row)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              v-if="row.status === 0"
+              v-permission="'sales:order:confirm'"
+              link
+              type="success"
+              @click="confirmRow(row)"
+            >
+              确认
+            </el-button>
+            <el-button
+              v-if="row.status !== 4"
+              v-permission="'finance:receivable:add'"
+              link
+              type="warning"
+              @click="toReceivable(row)"
+            >
+              生成应收
+            </el-button>
+            <el-button
+              v-if="row.status === 0 || row.status === 1"
+              v-permission="'sales:order:confirm'"
+              link
+              type="danger"
+              @click="cancelRow(row)"
+            >
+              取消
+            </el-button>
+            <el-button
+              v-if="row.status === 0 || row.status === 4"
+              v-permission="'sales:order:delete'"
+              link
+              type="danger"
+              @click="removeRow(row)"
+            >
+              删除
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div class="pager">
+        <el-pagination
+          v-model:current-page="page"
+          v-model:page-size="pageSize"
+          :total="total"
+          :page-sizes="[10, 20, 50]"
+          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="load"
+          @size-change="onSizeChange"
+        />
+      </div>
+    </el-card>
+
+    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑销售订单' : '新增销售订单'" width="960px" destroy-on-close>
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
+        <el-row :gutter="16">
+          <el-col :span="8">
+            <el-form-item label="客户" prop="customerId">
+              <el-select v-model="form.customerId" filterable style="width: 100%">
+                <el-option v-for="item in customerOptions" :key="item.value" :label="item.label" :value="item.value" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="下单日期" prop="orderDate">
+              <el-date-picker v-model="form.orderDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="预计发货">
+              <el-date-picker v-model="form.expectedDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="销售部门">
+              <el-tree-select
+                v-model="form.deptId"
+                :data="deptTree"
+                :props="{ label: 'deptName', children: 'children' }"
+                node-key="id"
+                check-strictly
+                clearable
+                style="width: 100%"
+              />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="销售员">
+              <el-select v-model="form.operatorId" clearable filterable style="width: 100%">
+                <el-option v-for="item in employeeOptions" :key="item.value" :label="item.label" :value="item.value" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="备注">
+              <el-input v-model="form.remark" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+      </el-form>
+
+      <div class="detail-head">
+        <span>订单明细</span>
+        <el-button size="small" type="primary" plain @click="addDetail">添加物料</el-button>
+      </div>
+      <el-table :data="form.items" border size="small" row-key="key">
+        <el-table-column label="物料" min-width="220">
+          <template #default="{ row }">
+            <el-select v-model="row.itemId" filterable style="width: 100%">
+              <el-option v-for="item in itemOptions" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </template>
+        </el-table-column>
+        <el-table-column label="数量" width="120">
+          <template #default="{ row }">
+            <el-input-number v-model="row.quantity" :min="0.0001" :precision="4" size="small" style="width: 100%" />
+          </template>
+        </el-table-column>
+        <el-table-column label="单价" width="130">
+          <template #default="{ row }">
+            <el-input-number v-model="row.unitPrice" :min="0" :precision="4" size="small" style="width: 100%" />
+          </template>
+        </el-table-column>
+        <el-table-column label="金额" width="120" align="right">
+          <template #default="{ row }">{{ money((row.quantity || 0) * (row.unitPrice || 0)) }}</template>
+        </el-table-column>
+        <el-table-column label="备注" min-width="140">
+          <template #default="{ row }"><el-input v-model="row.remark" size="small" /></template>
+        </el-table-column>
+        <el-table-column label="操作" width="70" align="center">
+          <template #default="{ $index }">
+            <el-button link type="danger" size="small" @click="form.items.splice($index, 1)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div class="total-line">订单总金额：{{ money(formTotal) }}</div>
+
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submit">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="detailVisible" title="销售订单详情" width="900px" destroy-on-close>
+      <el-descriptions :column="4" border size="small">
+        <el-descriptions-item label="销售单号">{{ detail.orderNo }}</el-descriptions-item>
+        <el-descriptions-item label="客户">{{ detail.customerName }}</el-descriptions-item>
+        <el-descriptions-item label="下单日期">{{ detail.orderDate }}</el-descriptions-item>
+        <el-descriptions-item label="预计发货">{{ detail.expectedDate || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="订单金额">{{ money(detail.totalAmount) }}</el-descriptions-item>
+        <el-descriptions-item label="状态">{{ detail.statusText }}</el-descriptions-item>
+        <el-descriptions-item label="销售员">{{ detail.operatorName || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="销售部门">{{ detail.deptName || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="备注" :span="4">{{ detail.remark || '-' }}</el-descriptions-item>
+      </el-descriptions>
+      <el-table :data="detail.items || []" border size="small" style="margin-top: 14px">
+        <el-table-column prop="itemCode" label="物料编码" width="130" />
+        <el-table-column prop="itemName" label="物料名称" min-width="150" />
+        <el-table-column prop="quantity" label="数量" width="100" align="right" />
+        <el-table-column prop="unit" label="单位" width="80" />
+        <el-table-column label="单价" width="110" align="right">
+          <template #default="{ row }">{{ money(row.unitPrice) }}</template>
+        </el-table-column>
+        <el-table-column label="金额" width="110" align="right">
+          <template #default="{ row }">{{ money(row.amount) }}</template>
+        </el-table-column>
+      </el-table>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus, Search, Refresh } from '@element-plus/icons-vue'
+import {
+  cancelSalesOrder,
+  confirmSalesOrder,
+  createSalesOrder,
+  deleteSalesOrder,
+  getSalesOrder,
+  pageCustomers,
+  pageSalesOrders,
+  updateSalesOrder,
+} from '@/api/sales'
+import { pageItems } from '@/api/masterdata'
+import { pageEmployees } from '@/api/hr'
+import { getDeptTree } from '@/api/system'
+import { createReceivable } from '@/api/finance'
+
+const loading = ref(false)
+const list = ref([])
+const total = ref(0)
+const page = ref(1)
+const pageSize = ref(10)
+const query = reactive({ keyword: '', customerId: null, status: null })
+const customerOptions = ref([])
+const itemOptions = ref([])
+const employeeOptions = ref([])
+const deptTree = ref([])
+
+const statusOptions = [
+  { value: 0, label: '待确认' },
+  { value: 1, label: '已确认' },
+  { value: 2, label: '部分发货' },
+  { value: 3, label: '已完成' },
+  { value: 4, label: '已取消' },
+]
+const statusTag = (value) => ({ 0: 'info', 1: 'primary', 2: 'warning', 3: 'success', 4: 'info' }[value] || 'info')
+const money = (value) => Number(value || 0).toFixed(2)
+
+async function load() {
+  loading.value = true
+  try {
+    const data = await pageSalesOrders({
+      page: page.value,
+      pageSize: pageSize.value,
+      keyword: query.keyword || undefined,
+      customerId: query.customerId ?? undefined,
+      status: query.status ?? undefined,
+    })
+    list.value = data.list || []
+    total.value = data.total || 0
+  } finally {
+    loading.value = false
+  }
+}
+function search() {
+  page.value = 1
+  load()
+}
+function resetQuery() {
+  query.keyword = ''
+  query.customerId = null
+  query.status = null
+  search()
+}
+function onSizeChange(size) {
+  pageSize.value = size
+  page.value = 1
+  load()
+}
+
+const dialogVisible = ref(false)
+const isEdit = ref(false)
+const editId = ref(null)
+const submitting = ref(false)
+const formRef = ref()
+let detailKey = 1
+const today = () => new Date().toISOString().slice(0, 10)
+const form = reactive({
+  customerId: null,
+  orderDate: today(),
+  expectedDate: null,
+  deptId: null,
+  operatorId: null,
+  remark: '',
+  items: [],
+})
+const rules = {
+  customerId: [{ required: true, message: '请选择客户', trigger: 'change' }],
+  orderDate: [{ required: true, message: '请选择下单日期', trigger: 'change' }],
+}
+const formTotal = computed(() =>
+  form.items.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.unitPrice || 0), 0),
+)
+
+function resetForm() {
+  Object.assign(form, {
+    customerId: null,
+    orderDate: today(),
+    expectedDate: null,
+    deptId: null,
+    operatorId: null,
+    remark: '',
+    items: [],
+  })
+}
+function addDetail() {
+  form.items.push({ key: detailKey++, itemId: null, quantity: 1, unitPrice: 0, remark: '' })
+}
+function openCreate() {
+  isEdit.value = false
+  editId.value = null
+  resetForm()
+  addDetail()
+  dialogVisible.value = true
+}
+async function openEdit(row) {
+  isEdit.value = true
+  editId.value = row.id
+  const data = await getSalesOrder(row.id)
+  Object.assign(form, {
+    customerId: data.customerId,
+    orderDate: data.orderDate,
+    expectedDate: data.expectedDate,
+    deptId: data.deptId,
+    operatorId: data.operatorId,
+    remark: data.remark || '',
+    items: (data.items || []).map((item) => ({
+      key: detailKey++,
+      itemId: item.itemId,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      remark: item.remark,
+    })),
+  })
+  dialogVisible.value = true
+}
+async function submit() {
+  await formRef.value.validate()
+  if (!form.items.length) {
+    ElMessage.warning('请至少添加一条订单明细')
+    return
+  }
+  if (form.items.some((item) => !item.itemId)) {
+    ElMessage.warning('请选择所有明细的物料')
+    return
+  }
+  submitting.value = true
+  try {
+    const payload = {
+      customerId: form.customerId,
+      orderDate: form.orderDate,
+      expectedDate: form.expectedDate || undefined,
+      deptId: form.deptId || undefined,
+      operatorId: form.operatorId || undefined,
+      remark: form.remark,
+      items: form.items.map((item) => ({
+        itemId: item.itemId,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        remark: item.remark,
+      })),
+    }
+    if (isEdit.value) {
+      await updateSalesOrder(editId.value, payload)
+      ElMessage.success('销售订单已更新')
+    } else {
+      await createSalesOrder(payload)
+      ElMessage.success('销售订单已创建')
+    }
+    dialogVisible.value = false
+    load()
+  } finally {
+    submitting.value = false
+  }
+}
+async function confirmRow(row) {
+  await ElMessageBox.confirm(`确定确认销售订单“${row.orderNo}”吗？`, '提示', { type: 'warning' })
+  await confirmSalesOrder(row.id)
+  ElMessage.success('销售订单已确认')
+  load()
+}
+async function cancelRow(row) {
+  await ElMessageBox.confirm(`确定取消销售订单“${row.orderNo}”吗？`, '提示', { type: 'warning' })
+  await cancelSalesOrder(row.id)
+  ElMessage.success('销售订单已取消')
+  load()
+}
+async function removeRow(row) {
+  await ElMessageBox.confirm(`确定删除销售订单“${row.orderNo}”吗？`, '提示', { type: 'warning' })
+  await deleteSalesOrder(row.id)
+  ElMessage.success('销售订单已删除')
+  load()
+}
+async function toReceivable(row) {
+  const result = await ElMessageBox.prompt('请输入应收到期日期（yyyy-MM-dd）', '生成应收', {
+    inputValue: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+  })
+  await createReceivable({
+    salesOrderId: row.id,
+    customerId: row.customerId,
+    amount: row.totalAmount,
+    dueDate: result.value,
+    remark: `由销售订单 ${row.orderNo} 生成`,
+  })
+  ElMessage.success('应收账已生成，请到成本财务 → 应收管理查看')
+}
+
+const detailVisible = ref(false)
+const detail = ref({})
+async function openDetail(row) {
+  detail.value = await getSalesOrder(row.id)
+  detailVisible.value = true
+}
+
+onMounted(async () => {
+  const [customers, items, employees, depts] = await Promise.all([
+    pageCustomers({ page: 1, pageSize: 500, status: 1 }),
+    pageItems({ page: 1, pageSize: 1000 }),
+    pageEmployees({ page: 1, pageSize: 1000 }),
+    getDeptTree(),
+  ])
+  customerOptions.value = (customers.list || []).map((item) => ({
+    value: item.id,
+    label: `${item.customerCode} - ${item.customerName}`,
+  }))
+  itemOptions.value = (items.list || []).map((item) => ({
+    value: item.id,
+    label: `${item.itemCode} - ${item.itemName}`,
+  }))
+  employeeOptions.value = (employees.list || []).map((item) => ({
+    value: item.id,
+    label: `${item.employeeNo} - ${item.name}`,
+  }))
+  deptTree.value = depts || []
+  load()
+})
+</script>
+
+<style scoped>
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.page-head h2 {
+  margin: 0;
+  color: var(--txt-primary);
+}
+.page-head p {
+  margin: 6px 0 0;
+  color: var(--txt-secondary);
+  font-size: 13px;
+}
+.filter-card :deep(.el-form-item) {
+  margin-bottom: 0;
+}
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+.detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0 10px;
+  font-weight: 600;
+  color: var(--txt-primary);
+}
+.total-line {
+  margin-top: 12px;
+  text-align: right;
+  font-weight: 600;
+  color: var(--txt-primary);
+}
+</style>

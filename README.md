@@ -2,7 +2,8 @@
 
 基于 Spring Boot + MyBatis-Plus + MySQL + Vue 3 + Element Plus 的 ERP 系统，覆盖任务书要求的九大模块，并保留现有销售模块作为附加模块。
 
-> 当前阶段：**阶段 1-9 已完成**（数据库、系统管理、基础数据、员工与排班、采购、库存、生产、成本财务）；阶段 9 成本与财务等待验收，阶段 10（销售适配 + 总验收）待开始。
+> 当前阶段：**阶段 1-10 全部完成**（数据库、系统管理、基础数据、员工与排班、采购、库存、生产、成本财务、销售附加模块）；已完成全系统回归，等待最终验收。
+> 后续可执行计划：README 第 19 节“模块细节优化与改进”（按约定在全部阶段完成后与用户逐项确认）。
 > 本文档按模块分节；未完成模块保留标题、内容留空。模块细节优化项统一记录在文末 [第 19 节](#19-模块细节优化与改进全部阶段完成后处理)。
 
 ---
@@ -56,6 +57,7 @@
 27_seed_inventory_permissions.sql
 28_seed_production_permissions.sql
 29_seed_finance_permissions.sql
+30_seed_sales_permissions.sql
 ```
 
 > `23b_active_code_unique_remaining.sql` 只用于修复“执行 23 时在 BOM 外键处中断”的已有库；新库不需要执行。
@@ -109,7 +111,7 @@ npm run dev
 | `finance_chen` | `123456` | 部门经理（财务部） |
 | `hr_liu` | `123456` | 部门经理（人事部） |
 
-> 登录功能在阶段 2 实现后可用。
+> 以上账号均可直接登录；管理员拥有全部权限，其他账号按角色授权。
 
 ---
 
@@ -311,7 +313,16 @@ npm run dev
 
 ## 13. 销售附加模块
 
-<!-- 待完成：客户管理、销售订单（现有功能逐步适配 erp_v2）。 -->
+- 客户管理：销售管理 → 客户管理（`/sales/customers`）。
+  - 客户编码、名称、联系人、电话、邮箱、地址、信用额度、状态；
+  - 支持新增/编辑/删除，客户编码唯一，采用软删除。
+- 销售订单：销售管理 → 销售订单（`/sales/orders`）。
+  - 新增/编辑：选择客户、下单/预计发货日期、销售部门、销售员，维护物料明细（数量、单价、金额）；
+  - 订单金额按明细自动合计，单号按编码规则生成；
+  - 状态流转：待确认(0) → 确认 → 已确认(1) → 部分发货(2) / 已完成(3)；可取消(4)；
+  - 只有待确认订单可编辑，待确认/已取消可删除；
+  - “生成应收”可把订单金额一键生成应收账款（需财务权限），应收管理中立即可见并收款。
+- 操作路径示例：销售管理 → 客户管理 → 新增客户 → 销售管理 → 销售订单 → 新增销售订单 → 选择客户/添加明细 → 保存 → 确认 → 生成应收 → 成本财务 → 应收管理 → 收款。
 
 ---
 
@@ -337,7 +348,7 @@ npm run dev
 - [x] 阶段 7：库存（模块 7）
 - [x] 阶段 8：生产（模块 8）
 - [x] 阶段 9：成本与财务（模块 9）
-- [ ] 阶段 10：销售适配 + 总验收
+- [x] 阶段 10：销售适配 + 总验收
 - [ ] 全部阶段完成后：逐模块处理 [第 19 节](#19-模块细节优化与改进全部阶段完成后处理) 的细节优化项
 
 ---
@@ -637,3 +648,20 @@ curl -s -X POST http://localhost:8084/api/auth/login \
 | GET | `/api/finance/reports/categories` | `finance:report:list` | 类别收支汇总 |
 | GET | `/api/finance/refs/sales-orders` | `finance:receivable:list` | 销售订单参照 |
 | GET | `/api/finance/refs/customers` | `finance:receivable:list` | 客户参照 |
+
+
+---
+
+## 24. 阶段 10 销售模块 API（已实现）
+
+| 方法 | 路径 | 权限码 | 说明 |
+|------|------|--------|------|
+| GET | `/api/sales/customers` | `sales:customer:list` | 客户分页（keyword/status） |
+| POST/PUT/DELETE | `/api/sales/customers`、`/{id}` | `sales:customer:add/edit/delete` | 客户 CRUD（软删除） |
+| GET | `/api/sales/orders` | `sales:order:list` | 销售订单分页（keyword/status/customerId/日期） |
+| GET | `/api/sales/orders/{id}` | `sales:order:list` | 订单详情（含明细） |
+| POST/PUT/DELETE | `/api/sales/orders`、`/{id}` | `sales:order:add/edit/delete` | 订单 CRUD（仅待确认可改） |
+| POST | `/api/sales/orders/{id}/confirm` | `sales:order:confirm` | 确认销售订单 |
+| POST | `/api/sales/orders/{id}/cancel` | `sales:order:confirm` | 取消销售订单 |
+
+> 销售订单生成应收使用财务接口 `POST /api/finance/receivables`（`finance:receivable:add`）。
