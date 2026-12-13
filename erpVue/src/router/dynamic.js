@@ -26,6 +26,11 @@ const componentMap = {
   '/purchase/orders': () => import('@/views/purchase/orders.vue'),
   '/purchase/receipts': () => import('@/views/purchase/receipts.vue'),
   '/purchase/supplierPrices': () => import('@/views/purchase/supplierPrices.vue'),
+  '/inventory/stock': () => import('@/views/inventory/stock.vue'),
+  '/inventory/inbound': () => import('@/views/inventory/inbound.vue'),
+  '/inventory/outbound': () => import('@/views/inventory/outbound.vue'),
+  '/inventory/counts': () => import('@/views/inventory/counts.vue'),
+  '/inventory/movements': () => import('@/views/inventory/movements.vue'),
 }
 
 const ComingSoon = () => import('@/views/ComingSoon.vue')

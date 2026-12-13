@@ -50,6 +50,15 @@
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">详情</el-button>
             <el-button
+              v-if="row.status === 2"
+              v-permission="'inventory:inbound:add'"
+              link
+              type="success"
+              @click="toInbound(row)"
+            >
+              生成入库单
+            </el-button>
+            <el-button
               v-if="row.status === 0"
               v-permission="'purchase:receipt:edit'"
               link
@@ -225,6 +234,7 @@ import {
   updateReceipt,
 } from '@/api/purchase'
 import { pageWarehouses } from '@/api/masterdata'
+import { createInboundFromReceipt } from '@/api/inventory'
 import { pageEmployees } from '@/api/hr'
 
 const loading = ref(false)
@@ -441,6 +451,16 @@ async function removeRow(row) {
   await deleteReceipt(row.id)
   ElMessage.success('验收单已删除')
   load()
+}
+
+async function toInbound(row) {
+  await ElMessageBox.confirm(
+    `确定由验收单“${row.receiptNo}”生成采购入库单吗？生成后请到“库存管理 → 入库管理”完成入库。`,
+    '提示',
+    { type: 'warning' },
+  )
+  const inbound = await createInboundFromReceipt(row.id)
+  ElMessage.success(`入库单 ${inbound.inboundNo} 已生成，请在入库管理中完成入库`)
 }
 
 const detailVisible = ref(false)

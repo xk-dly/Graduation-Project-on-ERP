@@ -2,7 +2,7 @@
 
 基于 Spring Boot + MyBatis-Plus + MySQL + Vue 3 + Element Plus 的 ERP 系统，覆盖任务书要求的九大模块，并保留现有销售模块作为附加模块。
 
-> 当前阶段：**阶段 1-6 已完成**（数据库、系统管理、基础数据、员工与排班、采购管理）；阶段 6 采购管理等待验收，阶段 7-10 待开始。
+> 当前阶段：**阶段 1-7 已完成**（数据库、系统管理、基础数据、员工与排班、采购管理、库存管理）；阶段 7 库存管理等待验收，阶段 8-10 待开始。
 > 本文档按模块分节；未完成模块保留标题、内容留空。模块细节优化项统一记录在文末 [第 19 节](#19-模块细节优化与改进全部阶段完成后处理)。
 
 ---
@@ -53,6 +53,7 @@
 24_seed_hr_permissions.sql
 25_active_code_hr.sql
 26_seed_purchase_permissions.sql
+27_seed_inventory_permissions.sql
 ```
 
 > `23b_active_code_unique_remaining.sql` 只用于修复“执行 23 时在 BOM 外键处中断”的已有库；新库不需要执行。
@@ -219,7 +220,28 @@ npm run dev
 
 ## 10. 库存管理（任务书模块 7）
 
-<!-- 待完成：入库、出库、盘点、库存查询与预警。 -->
+- 库存查询：库存管理 → 库存查询（`/inventory/stock`）。
+  - 按物料编码/名称、仓库筛选；
+  - 显示库存数量、预留数量、可用数量、安全库存；
+  - “仅看预警”过滤可用数量低于安全库存的记录，并标记“低于安全库存”。
+- 入库管理：库存管理 → 入库管理（`/inventory/inbound`）。
+  - 入库类型：采购入库、生产完工入库、其他入库；
+  - 维护仓库、入库日期、操作员、来源单号，以及明细（物料、库位、批次、数量、单位成本）；
+  - “完成入库”后自动增加对应库位库存并写入库存流水；
+  - 采购到货验收完成后，可在采购 → 到货验收页点击“生成入库单”，自动生成采购入库草稿（带出验收合格数量与采购单价）。
+- 出库管理：库存管理 → 出库管理（`/inventory/outbound`）。
+  - 出库类型：生产领料、销售出库、其他出库；
+  - 明细行显示所选物料/库位的可用库存；
+  - “完成出库”前校验可用库存，不足时提示；完成后扣减库存并写入流水。
+- 盘点管理：库存管理 → 盘点管理（`/inventory/counts`）。
+  - 新建盘点单：选择仓库和盘点日期，保存后自动带出该仓库全部库存明细与账面数量；
+  - 编辑盘点明细：录入实盘数量，实时显示差异数量与差异金额；
+  - “开始盘点”进入盘点中；“完成盘点”按差异调整库存，并写入盘盈/盘亏流水；
+  - 支持取消、删除草稿或已取消的盘点单。
+- 库存流水：库存管理 → 库存流水（`/inventory/movements`）。
+  - 覆盖采购入库、生产入库、其他入库、生产领料、销售出库、其他出库、盘盈、盘亏、调整九类；
+  - 显示变动前后数量、成本、来源单号、操作人与时间，支持类型/仓库/日期筛选。
+- 操作路径示例：库存管理 → 入库管理 → 新增入库单 → 选择仓库/库位/物料/数量 → 保存 → 完成入库 → 库存管理 → 库存查询 查看库存增加；库存管理 → 盘点管理 → 新增盘点单 → 编辑实盘数量 → 完成盘点 查看盘盈/盘亏流水。
 
 ---
 
@@ -260,7 +282,7 @@ npm run dev
 - [x] 阶段 4：基础数据（模块 4）
 - [x] 阶段 5：员工与排班（模块 5）
 - [x] 阶段 6：采购（模块 6）
-- [ ] 阶段 7：库存（模块 7）
+- [x] 阶段 7：库存（模块 7）
 - [ ] 阶段 8：生产（模块 8）
 - [ ] 阶段 9：成本与财务（模块 9）
 - [ ] 阶段 10：销售适配 + 总验收
@@ -477,3 +499,31 @@ curl -s -X POST http://localhost:8084/api/auth/login \
 | 3 | 交期变更 | `{"expectedDate":"2026-12-20"}` |
 | 4 | 供应商变更 | `{"supplierId":2}` |
 | 5 | 其他变更 | `{"note":"说明"}` |
+
+
+---
+
+## 21. 阶段 7 库存管理 API（已实现）
+
+| 方法 | 路径 | 权限码 | 说明 |
+|------|------|--------|------|
+| GET | `/api/inventory/stock` | `inventory:stock:list` | 库存分页（keyword/itemId/warehouseId/alertOnly） |
+| GET | `/api/inventory/stock/list` | `inventory:stock:list` | 指定仓库/物料的库存行（出库选择用） |
+| GET | `/api/inventory/movements` | `inventory:movement:list` | 库存流水分页（movementType/warehouseId/日期） |
+| GET | `/api/inventory/inbounds` | `inventory:inbound:list` | 入库单分页（keyword/type/status/warehouseId） |
+| GET | `/api/inventory/inbounds/{id}` | `inventory:inbound:list` | 入库单详情（含明细） |
+| POST/PUT/DELETE | `/api/inventory/inbounds`、`/{id}` | `add/edit/delete` | 入库单 CRUD（仅草稿可改） |
+| POST | `/api/inventory/inbounds/{id}/complete` | `inventory:inbound:complete` | 完成入库（增加库存 + 流水） |
+| POST | `/api/inventory/inbounds/{id}/cancel` | `inventory:inbound:complete` | 取消入库 |
+| POST | `/api/inventory/inbounds/from-receipt/{receiptId}` | `inventory:inbound:add` | 由采购到货验收单生成入库草稿 |
+| GET | `/api/inventory/outbounds` | `inventory:outbound:list` | 出库单分页 |
+| GET | `/api/inventory/outbounds/{id}` | `inventory:outbound:list` | 出库单详情（含明细） |
+| POST/PUT/DELETE | `/api/inventory/outbounds`、`/{id}` | `add/edit/delete` | 出库单 CRUD（仅草稿可改） |
+| POST | `/api/inventory/outbounds/{id}/complete` | `inventory:outbound:complete` | 完成出库（校验并扣减库存 + 流水） |
+| POST | `/api/inventory/outbounds/{id}/cancel` | `inventory:outbound:complete` | 取消出库 |
+| GET | `/api/inventory/counts` | `inventory:count:list` | 盘点单分页 |
+| GET | `/api/inventory/counts/{id}` | `inventory:count:list` | 盘点单详情（含明细与差异） |
+| POST/PUT/DELETE | `/api/inventory/counts`、`/{id}` | `add/edit/delete` | 盘点单 CRUD（新建自动带出库存明细） |
+| POST | `/api/inventory/counts/{id}/start` | `inventory:count:edit` | 开始盘点 |
+| POST | `/api/inventory/counts/{id}/complete` | `inventory:count:complete` | 完成盘点（按差异调整库存 + 盘盈/盘亏流水） |
+| POST | `/api/inventory/counts/{id}/cancel` | `inventory:count:complete` | 取消盘点 |
