@@ -5,6 +5,7 @@
         <h2>库存流水</h2>
         <p>入库、出库、盘盈盘亏等库存变动的完整记录</p>
       </div>
+      <el-button v-permission="'inventory:movement:list'" :icon="Download" @click="exportMovements">导出</el-button>
     </div>
 
     <el-card shadow="never" class="filter-card">
@@ -83,8 +84,9 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { Search, Refresh } from '@element-plus/icons-vue'
+import { Search, Refresh, Download } from '@element-plus/icons-vue'
 import { pageMovements } from '@/api/inventory'
+import { exportCsv } from '@/utils/export'
 import { pageWarehouses } from '@/api/masterdata'
 
 const loading = ref(false)
@@ -144,6 +146,31 @@ function onSizeChange(size) {
   pageSize.value = size
   page.value = 1
   load()
+}
+async function exportMovements() {
+  const data = await pageMovements({
+    page: 1,
+    pageSize: 5000,
+    keyword: query.keyword || undefined,
+    movementType: query.movementType ?? undefined,
+    warehouseId: query.warehouseId ?? undefined,
+    startDate: dateRange.value?.[0] || undefined,
+    endDate: dateRange.value?.[1] || undefined,
+  })
+  exportCsv('库存流水.csv', [
+    { label: '时间', value: (row) => formatTime(row.createdAt) },
+    { label: '物料编码', prop: 'itemCode' },
+    { label: '物料名称', prop: 'itemName' },
+    { label: '仓库', prop: 'warehouseName' },
+    { label: '库位', prop: 'locationCode' },
+    { label: '类型', prop: 'movementTypeText' },
+    { label: '数量', value: (row) => qty(row.quantity) },
+    { label: '变动前', value: (row) => qty(row.beforeQuantity) },
+    { label: '变动后', value: (row) => qty(row.afterQuantity) },
+    { label: '来源单号', prop: 'referenceNo' },
+    { label: '操作人', prop: 'operatorName' },
+    { label: '备注', prop: 'remark' },
+  ], data.list || [])
 }
 
 onMounted(async () => {

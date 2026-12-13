@@ -11,6 +11,8 @@
           <el-radio-button value="year">本年</el-radio-button>
         </el-radio-group>
         <el-button :icon="Refresh" @click="load">刷新</el-button>
+        <el-button :icon="Download" @click="exportMonthly">导出月度</el-button>
+        <el-button :icon="Download" @click="exportCategories">导出类别</el-button>
       </div>
     </div>
 
@@ -87,12 +89,13 @@
 <script setup>
 import { nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import * as echarts from 'echarts'
-import { Refresh } from '@element-plus/icons-vue'
+import { Refresh, Download } from '@element-plus/icons-vue'
 import {
   getFinanceCategories,
   getFinanceMonthly,
   getFinanceOverview,
 } from '@/api/finance'
+import { exportCsv } from '@/utils/export'
 
 const overview = reactive({
   receivableTotal: 0,
@@ -139,6 +142,22 @@ async function load() {
   categories.value = cats || []
   await nextTick()
   renderChart()
+}
+function exportMonthly() {
+  exportCsv('月度收支.csv', [
+    { label: '期间', prop: 'period' },
+    { label: '收入', value: (row) => money(row.income) },
+    { label: '支出', value: (row) => money(row.expense) },
+    { label: '净额', value: (row) => money(row.net) },
+  ], monthly.value)
+}
+function exportCategories() {
+  exportCsv('类别收支.csv', [
+    { label: '类别', prop: 'category' },
+    { label: '收入', value: (row) => money(row.income) },
+    { label: '支出', value: (row) => money(row.expense) },
+    { label: '净额', value: (row) => money(row.net) },
+  ], categories.value)
 }
 function renderChart() {
   if (!chartRef.value) return
