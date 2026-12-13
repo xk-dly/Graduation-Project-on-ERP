@@ -10,8 +10,25 @@
       </el-button>
     </div>
 
+    <el-card shadow="never" class="filter-card">
+      <el-form inline>
+        <el-form-item label="关键词">
+          <el-input v-model="keyword" placeholder="角色名称 / 编码 / 描述" clearable style="width: 240px" />
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="statusFilter" clearable placeholder="全部" style="width: 130px">
+            <el-option label="启用" :value="1" />
+            <el-option label="停用" :value="0" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button @click="resetFilter">重置</el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
+
     <el-card shadow="never">
-      <el-table v-loading="loading" :data="roles" stripe>
+      <el-table v-loading="loading" :data="filteredRoles" stripe>
         <el-table-column prop="roleName" label="角色名称" min-width="140" />
         <el-table-column prop="roleCode" label="角色编码" min-width="150" />
         <el-table-column prop="roleLevel" label="层级" width="90" align="center" />
@@ -155,7 +172,7 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import {
@@ -170,6 +187,22 @@ import {
 const loading = ref(false)
 const roles = ref([])
 const permissions = ref([])
+const keyword = ref('')
+const statusFilter = ref(null)
+const filteredRoles = computed(() => {
+  const text = keyword.value.trim().toLowerCase()
+  return roles.value.filter((role) => {
+    const matchKeyword = !text || [role.roleName, role.roleCode, role.description]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(text))
+    const matchStatus = statusFilter.value === null || role.status === statusFilter.value
+    return matchKeyword && matchStatus
+  })
+})
+function resetFilter() {
+  keyword.value = ''
+  statusFilter.value = null
+}
 const dataScopeOptions = [
   { value: 1, label: '全部' },
   { value: 2, label: '本部门' },

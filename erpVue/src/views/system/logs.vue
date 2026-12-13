@@ -5,6 +5,7 @@
         <h2>操作日志</h2>
         <p>登录、退出、授权、数据变更与非法访问记录</p>
       </div>
+      <el-button v-permission="'system:log:list'" :icon="Download" @click="exportLogs">导出</el-button>
     </div>
 
     <el-card shadow="never" class="filter-card">
@@ -78,6 +79,11 @@
           <template #default="{ row }">{{ row.durationMs ? `${row.durationMs}ms` : '-' }}</template>
         </el-table-column>
         <el-table-column prop="errorMsg" label="错误信息" min-width="180" show-overflow-tooltip />
+        <el-table-column label="操作" width="80" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openDetail(row)">详情</el-button>
+          </template>
+        </el-table-column>
       </el-table>
 
       <div class="pager">
@@ -92,13 +98,42 @@
         />
       </div>
     </el-card>
+
+    <el-dialog v-model="detailVisible" title="操作日志详情" width="680px" destroy-on-close>
+      <el-descriptions :column="2" border size="small">
+        <el-descriptions-item label="时间">{{ formatDate(detail.createdAt) }}</el-descriptions-item>
+        <el-descriptions-item label="类型">{{ logTypeText(detail.logType) }}</el-descriptions-item>
+        <el-descriptions-item label="用户">{{ detail.username || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="用户ID">{{ detail.userId || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="模块">{{ detail.module || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="操作">{{ detail.action || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="请求方法">{{ detail.requestMethod || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="耗时">{{ detail.durationMs ? `${detail.durationMs}ms` : '-' }}</el-descriptions-item>
+        <el-descriptions-item label="请求路径" :span="2">{{ detail.requestUri || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="结果">
+          <el-tag :type="detail.status === 1 ? 'success' : 'danger'" size="small">
+            {{ detail.status === 1 ? '成功' : '失败' }}
+          </el-tag>
+        </el-descriptions-item>
+        <el-descriptions-item label="IP">{{ detail.ip || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="目标">
+          {{ detail.targetType || '-' }} / {{ detail.targetId || '-' }}
+        </el-descriptions-item>
+        <el-descriptions-item label="错误信息" :span="2">{{ detail.errorMsg || '-' }}</el-descriptions-item>
+      </el-descriptions>
+      <div class="detail-json">
+        <div class="detail-json-title">原始记录</div>
+        <pre>{{ JSON.stringify(detail, null, 2) }}</pre>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { Search, Refresh } from '@element-plus/icons-vue'
+import { Search, Refresh, Download } from '@element-plus/icons-vue'
 import { pageLogs } from '@/api/system'
+import { exportCsv } from '@/utils/export'
 
 const loading = ref(false)
 const list = ref([])
@@ -160,6 +195,38 @@ function onSizeChange(size) {
   loadLogs()
 }
 
+const detailVisible = ref(false)
+const detail = ref({})
+function openDetail(row) {
+  detail.value = row
+  detailVisible.value = true
+}
+
+async function exportLogs() {
+  const [startDate, endDate] = query.dateRange || []
+  const data = await pageLogs({
+    page: 1,
+    pageSize: 5000,
+    logType: query.logType === '' || query.logType === null ? undefined : query.logType,
+    keyword: query.keyword || undefined,
+    startDate: startDate || undefined,
+    endDate: endDate || undefined,
+  })
+  exportCsv('操作日志.csv', [
+    { label: '时间', value: (row) => formatDate(row.createdAt) },
+    { label: '类型', value: (row) => logTypeText(row.logType) },
+    { label: '用户', prop: 'username' },
+    { label: '模块', prop: 'module' },
+    { label: '操作', prop: 'action' },
+    { label: '方法', prop: 'requestMethod' },
+    { label: '路径', prop: 'requestUri' },
+    { label: '结果', value: (row) => (row.status === 1 ? '成功' : '失败') },
+    { label: 'IP', prop: 'ip' },
+    { label: '耗时(ms)', prop: 'durationMs' },
+    { label: '错误信息', prop: 'errorMsg' },
+  ], data.list || [])
+}
+
 onMounted(loadLogs)
 </script>
 
@@ -185,6 +252,23 @@ onMounted(loadLogs)
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
+}
+.detail-json {
+  margin-top: 14px;
+}
+.detail-json-title {
+  margin-bottom: 6px;
+  font-weight: 600;
+  color: var(--txt-primary);
+}
+.detail-json pre {
+  max-height: 220px;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #f5f7fa;
+  font-size: 12px;
+  line-height: 1.6;
 }
 .method {
   display: inline-block;
