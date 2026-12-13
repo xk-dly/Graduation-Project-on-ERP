@@ -190,6 +190,22 @@
             :placeholder="field.placeholder || `请选择${field.label}`"
             style="width: 100%"
           />
+          <el-time-picker
+            v-else-if="field.type === 'time'"
+            v-model="form[field.prop]"
+            value-format="HH:mm:ss"
+            format="HH:mm:ss"
+            :placeholder="field.placeholder || `请选择${field.label}`"
+            style="width: 100%"
+          />
+          <el-date-picker
+            v-else-if="field.type === 'datetime'"
+            v-model="form[field.prop]"
+            type="datetime"
+            value-format="YYYY-MM-DDTHH:mm:ss"
+            :placeholder="field.placeholder || `请选择${field.label}`"
+            style="width: 100%"
+          />
         </el-form-item>
       </el-form>
       <template #footer>

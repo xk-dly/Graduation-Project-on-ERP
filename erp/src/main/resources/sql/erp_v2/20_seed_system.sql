@@ -146,6 +146,31 @@ INSERT INTO `sys_permission` (`id`, `record_id`, `parent_id`, `permission_code`,
 (2112, MD5(UUID()), 211, 'masterdata:codingRule:edit', '编辑编码规则', 3, 'masterdata', 0, 2, 1),
 (2113, MD5(UUID()), 211, 'masterdata:codingRule:delete', '删除编码规则', 3, 'masterdata', 0, 3, 1);
 
+-- 权限：员工与排班按钮
+INSERT INTO `sys_permission` (`id`, `record_id`, `parent_id`, `permission_code`, `permission_name`, `permission_type`, `module`, `visible`, `sort_order`, `status`) VALUES
+(3011, MD5(UUID()), 301, 'hr:position:add', '新增职位', 3, 'hr', 0, 1, 1),
+(3012, MD5(UUID()), 301, 'hr:position:edit', '编辑职位', 3, 'hr', 0, 2, 1),
+(3013, MD5(UUID()), 301, 'hr:position:delete', '删除职位', 3, 'hr', 0, 3, 1),
+(3021, MD5(UUID()), 302, 'hr:employee:add', '新增员工', 3, 'hr', 0, 1, 1),
+(3022, MD5(UUID()), 302, 'hr:employee:edit', '编辑员工', 3, 'hr', 0, 2, 1),
+(3023, MD5(UUID()), 302, 'hr:employee:delete', '删除员工', 3, 'hr', 0, 3, 1),
+(3031, MD5(UUID()), 303, 'hr:shift:add', '新增班次', 3, 'hr', 0, 1, 1),
+(3032, MD5(UUID()), 303, 'hr:shift:edit', '编辑班次', 3, 'hr', 0, 2, 1),
+(3033, MD5(UUID()), 303, 'hr:shift:delete', '删除班次', 3, 'hr', 0, 3, 1),
+(3041, MD5(UUID()), 304, 'hr:team:add', '新增班组', 3, 'hr', 0, 1, 1),
+(3042, MD5(UUID()), 304, 'hr:team:edit', '编辑班组', 3, 'hr', 0, 2, 1),
+(3043, MD5(UUID()), 304, 'hr:team:delete', '删除班组', 3, 'hr', 0, 3, 1),
+(3051, MD5(UUID()), 305, 'hr:schedule:add', '新增排班计划', 3, 'hr', 0, 1, 1),
+(3052, MD5(UUID()), 305, 'hr:schedule:edit', '编辑排班计划', 3, 'hr', 0, 2, 1),
+(3053, MD5(UUID()), 305, 'hr:schedule:delete', '删除排班计划', 3, 'hr', 0, 3, 1),
+(3054, MD5(UUID()), 305, 'hr:schedule:generate', '智能排班生成', 3, 'hr', 0, 4, 1),
+(3061, MD5(UUID()), 306, 'hr:attendance:add', '新增考勤', 3, 'hr', 0, 1, 1),
+(3062, MD5(UUID()), 306, 'hr:attendance:edit', '编辑考勤', 3, 'hr', 0, 2, 1),
+(3063, MD5(UUID()), 306, 'hr:attendance:delete', '删除考勤', 3, 'hr', 0, 3, 1),
+(3071, MD5(UUID()), 307, 'hr:salary:add', '新增工资', 3, 'hr', 0, 1, 1),
+(3072, MD5(UUID()), 307, 'hr:salary:edit', '编辑工资', 3, 'hr', 0, 2, 1),
+(3073, MD5(UUID()), 307, 'hr:salary:delete', '删除工资', 3, 'hr', 0, 3, 1);
+
 -- 用户（employee_id 在 employees 数据插入后回填）
 INSERT INTO `sys_user` (`id`, `record_id`, `username`, `password_hash`, `real_name`, `employee_id`, `dept_id`, `email`, `status`, `must_change_password`) VALUES
 (1, MD5(UUID()), 'admin', '$2b$10$pL4U0P5bGVwH7WFFwr2aluQae6QQAB0ecvv7eYHIA6200c8P0sGya', '系统管理员', NULL, 1, 'admin@erp.local', 1, 0),
@@ -171,6 +196,10 @@ SELECT 5, `id` FROM `sys_permission` WHERE `permission_type` IN (1, 2);
 -- 系统管理员额外拥有基础数据按钮权限
 INSERT INTO `sys_role_permission` (`role_id`, `permission_id`)
 SELECT 2, `id` FROM `sys_permission` WHERE `id` BETWEEN 2011 AND 2113;
+
+-- 系统管理员额外拥有员工与排班按钮权限
+INSERT INTO `sys_role_permission` (`role_id`, `permission_id`)
+SELECT 2, `id` FROM `sys_permission` WHERE `id` BETWEEN 3011 AND 3073;
 
 -- 编码规则菜单补充给超级管理员/系统管理员
 INSERT IGNORE INTO `sys_role_permission` (`role_id`, `permission_id`) VALUES

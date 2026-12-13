@@ -15,6 +15,13 @@ const componentMap = {
   '/masterdata/locations': () => import('@/views/masterdata/locations.vue'),
   '/masterdata/codingRules': () => import('@/views/masterdata/codingRules.vue'),
   '/masterdata/import': () => import('@/views/masterdata/import.vue'),
+  '/hr/employees': () => import('@/views/hr/employees.vue'),
+  '/hr/positions': () => import('@/views/hr/positions.vue'),
+  '/hr/shifts': () => import('@/views/hr/shifts.vue'),
+  '/hr/teams': () => import('@/views/hr/teams.vue'),
+  '/hr/schedules': () => import('@/views/hr/schedules.vue'),
+  '/hr/attendance': () => import('@/views/hr/attendance.vue'),
+  '/hr/salary': () => import('@/views/hr/salary.vue'),
 }
 
 const ComingSoon = () => import('@/views/ComingSoon.vue')

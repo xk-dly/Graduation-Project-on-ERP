@@ -1,63 +1,96 @@
 <template>
-  <div class="page-container">
-    <el-row class="toolbar">
-      <el-button type="primary" @click="handleAdd">新增工资</el-button>
-    </el-row>
-
-    <el-table :data="list" v-loading="loading" border stripe>
-      <el-table-column prop="employeeId" label="员工ID" width="80" align="center" />
-      <el-table-column prop="salaryDate" label="工资月份" width="100" align="center" />
-      <el-table-column label="基本工资" width="130" align="right"><template #default="{ row }">￥{{ row.baseSalary }}</template></el-table-column>
-      <el-table-column label="奖金" width="130" align="right"><template #default="{ row }">￥{{ row.bonus }}</template></el-table-column>
-      <el-table-column label="扣款" width="130" align="right"><template #default="{ row }">￥{{ row.deduction }}</template></el-table-column>
-      <el-table-column label="个税" width="130" align="right"><template #default="{ row }">￥{{ row.tax }}</template></el-table-column>
-      <el-table-column label="实发金额" width="130" align="right"><template #default="{ row }">￥{{ row.actualAmount }}</template></el-table-column>
-      <el-table-column prop="status" label="状态" width="90">
-        <template #default="{ row }"><el-tag :type="row.status ? 'success' : 'info'">{{ row.status ? '已发放' : '未发放' }}</el-tag></template>
-      </el-table-column>
-      <el-table-column label="操作" width="140" align="center" fixed="right">
-        <template #default="{ row }">
-          <el-button size="small" @click="handleEdit(row)">编辑</el-button>
-          <el-popconfirm title="确定删除？" @confirm="handleDelete(row)">
-            <template #reference><el-button size="small" type="danger">删除</el-button></template>
-          </el-popconfirm>
-        </template>
-      </el-table-column>
-    </el-table>
-
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑工资' : '新增工资'" width="550px">
-      <el-form :model="form" label-width="110px">
-        <el-form-item label="员工ID"><el-input-number v-model="form.employeeId" :min="1" /></el-form-item>
-        <el-form-item label="工资月份"><el-date-picker v-model="form.salaryDate" type="month" value-format="YYYY-MM-DD" /></el-form-item>
-        <el-form-item label="基本工资"><el-input-number v-model="form.baseSalary" :min="0" :precision="2" /></el-form-item>
-        <el-form-item label="奖金"><el-input-number v-model="form.bonus" :min="0" :precision="2" /></el-form-item>
-        <el-form-item label="扣款"><el-input-number v-model="form.deduction" :min="0" :precision="2" /></el-form-item>
-        <el-form-item label="个税"><el-input-number v-model="form.tax" :min="0" :precision="2" /></el-form-item>
-        <el-form-item label="实发金额"><el-input-number v-model="form.actualAmount" :min="0" :precision="2" /></el-form-item>
-        <el-form-item label="状态"><el-switch v-model="form.status" :active-value="1" :inactive-value="0" active-text="已发放" inactive-text="未发放" /></el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSave">保存</el-button>
-      </template>
-    </el-dialog>
-  </div>
+  <SimpleCrudPage
+    title="工资管理"
+    subtitle="基本工资、工时单价、计件、加班、扣款与实发"
+    permission-prefix="hr:salary"
+    :api="api"
+    :columns="columns"
+    :form-fields="formFields"
+    :extra-filters="extraFilters"
+    :default-form="defaultForm"
+    search-placeholder="员工编号 / 姓名"
+  />
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { getSalaryList, addSalary, updateSalary, deleteSalary } from '@/api/salary'
-const list = ref([])
-const loading = ref(false)
-const dialogVisible = ref(false)
-const isEdit = ref(false)
-const defaultForm = { employeeId: 1, salaryDate: '', baseSalary: 0, bonus: 0, deduction: 0, tax: 0, actualAmount: 0, status: 0 }
-const form = ref({ ...defaultForm })
-const fetchList = async () => { loading.value = true; try { list.value = await getSalaryList() } finally { loading.value = false } }
-const handleAdd = () => { isEdit.value = false; form.value = { ...defaultForm }; dialogVisible.value = true }
-const handleEdit = (row) => { isEdit.value = true; form.value = { ...row }; dialogVisible.value = true }
-const handleSave = async () => { isEdit.value ? await updateSalary(form.value) : await addSalary(form.value); ElMessage.success(isEdit.value ? '更新成功' : '新增成功'); dialogVisible.value = false; await fetchList() }
-const handleDelete = async (row) => { await deleteSalary(row.salaryId); ElMessage.success('删除成功'); await fetchList() }
-onMounted(fetchList)
+import { computed, onMounted, ref } from 'vue'
+import SimpleCrudPage from '@/components/masterdata/SimpleCrudPage.vue'
+import {
+  createSalary,
+  deleteSalary,
+  pageEmployees,
+  pageSalaries,
+  updateSalary,
+} from '@/api/hr'
+
+const employeeOptions = ref([])
+const api = {
+  page: pageSalaries,
+  create: createSalary,
+  update: updateSalary,
+  delete: deleteSalary,
+}
+
+const statusText = (row) => (row.status === 1 ? '已发放' : '未发放')
+const columns = [
+  { prop: 'employeeName', label: '员工', minWidth: 120 },
+  { prop: 'salaryMonth', label: '工资月份', width: 120 },
+  { prop: 'baseSalary', label: '基本工资', width: 110 },
+  { prop: 'workHours', label: '计薪工时', width: 110 },
+  { prop: 'hourRate', label: '工时单价', width: 110 },
+  { prop: 'actualAmount', label: '实发金额', width: 120 },
+  { prop: 'status', label: '状态', width: 90, formatter: statusText },
+]
+
+const formFields = computed(() => [
+  { prop: 'employeeId', label: '员工', type: 'select', required: true, options: employeeOptions.value },
+  { prop: 'salaryMonth', label: '工资月份', type: 'date', required: true },
+  { prop: 'baseSalary', label: '基本工资', type: 'number', min: 0, step: 0.01, precision: 2 },
+  { prop: 'workHours', label: '计薪工时', type: 'number', min: 0, step: 0.5, precision: 2 },
+  { prop: 'hourRate', label: '工时单价', type: 'number', min: 0, step: 0.01, precision: 4 },
+  { prop: 'pieceAmount', label: '计件金额', type: 'number', min: 0, step: 0.01, precision: 2 },
+  { prop: 'overtimeAmount', label: '加班费', type: 'number', min: 0, step: 0.01, precision: 2 },
+  { prop: 'bonus', label: '奖金', type: 'number', min: 0, step: 0.01, precision: 2 },
+  { prop: 'deduction', label: '扣款', type: 'number', min: 0, step: 0.01, precision: 2 },
+  { prop: 'tax', label: '个税', type: 'number', min: 0, step: 0.01, precision: 2 },
+  { prop: 'actualAmount', label: '实发金额', type: 'number', min: 0, step: 0.01, precision: 2 },
+  {
+    prop: 'status',
+    label: '状态',
+    type: 'select',
+    options: [
+      { value: 0, label: '未发放' },
+      { value: 1, label: '已发放' },
+    ],
+  },
+  { prop: 'remark', label: '备注', type: 'textarea' },
+])
+
+const extraFilters = computed(() => [
+  { prop: 'employeeId', label: '员工', options: employeeOptions.value },
+])
+
+const defaultForm = {
+  employeeId: null,
+  salaryMonth: null,
+  baseSalary: 0,
+  workHours: 0,
+  hourRate: 0,
+  pieceAmount: 0,
+  overtimeAmount: 0,
+  bonus: 0,
+  deduction: 0,
+  tax: 0,
+  actualAmount: null,
+  status: 0,
+  remark: '',
+}
+
+onMounted(async () => {
+  const data = await pageEmployees({ page: 1, pageSize: 1000 })
+  employeeOptions.value = (data.list || []).map((item) => ({
+    value: item.id,
+    label: `${item.employeeNo} - ${item.name}`,
+  }))
+})
 </script>

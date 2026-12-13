@@ -2,7 +2,7 @@
 
 基于 Spring Boot + MyBatis-Plus + MySQL + Vue 3 + Element Plus 的 ERP 系统，覆盖任务书要求的九大模块，并保留现有销售模块作为附加模块。
 
-> 当前阶段：**阶段 1（数据库）、阶段 2（系统管理后端）、阶段 3（系统管理前端）、阶段 4（基础数据）已完成**；阶段 5-10 待开始。
+> 当前阶段：**阶段 1-5 已完成**（数据库、系统管理后端/前端、基础数据、员工与排班）；阶段 6-10 待开始。
 > 本文档按模块分节；未完成模块保留标题、内容留空。
 
 ---
@@ -50,6 +50,8 @@
 21_seed_demo.sql
 22_seed_masterdata_permissions.sql
 23_active_code_unique.sql
+24_seed_hr_permissions.sql
+25_active_code_hr.sql
 ```
 
 > `23b_active_code_unique_remaining.sql` 只用于修复“执行 23 时在 BOM 外键处中断”的已有库；新库不需要执行。
@@ -173,7 +175,19 @@ npm run dev
 
 ## 8. 员工与排班管理（任务书模块 5）
 
-<!-- 待完成：员工、职位、班次、班组、智能排班、出勤与工时。 -->
+- 职位管理：员工与排班 → 职位管理（`/hr/positions`），岗位、薪级、基础工时单价、工作范围、所属部门。
+- 员工管理：员工与排班 → 员工管理（`/hr/employees`），员工编号、姓名、性别、身份证、部门、主职位、入职/离职日期、状态。
+- 班次管理：员工与排班 → 班次管理（`/hr/shifts`），起止时间、休息分钟、是否跨天。
+- 班组管理：员工与排班 → 班组管理（`/hr/teams`），班组 CRUD、组长、成员添加/移除。
+- 排班管理：员工与排班 → 排班管理（`/hr/schedules`）。
+  - 排班计划列表、详情、删除；
+  - 智能排班：选择日期范围/部门，按“进行中/已下达工单 + 工艺路线标准工时 + 人员可用工时”生成建议；
+  - 建议表标记“可排/冲突”，可勾选应用，生成排班计划；
+  - 计划详情中可人工添加/移除明细并保存；
+  - 冲突校验：同一员工同一天只能有一条排班，日期必须在计划范围内，员工/班次必须启用。
+- 考勤管理：员工与排班 → 考勤管理（`/hr/attendance`），工作日期、签到/签退、实际工时、加班工时、状态（正常/迟到/早退/缺勤/请假/加班）。
+- 工资管理：员工与排班 → 工资管理（`/hr/salary`），基本工资、计薪工时、工时单价、计件、加班费、奖金、扣款、个税、实发；未填实发金额时按公式自动计算。
+- 操作路径示例：员工与排班 → 排班管理 → 智能排班 → 选择日期范围和部门 → 生成建议 → 勾选 → 应用选中建议。
 
 ---
 
@@ -224,7 +238,7 @@ npm run dev
 - [x] 阶段 2：系统管理后端（模块 1+2+3）
 - [x] 阶段 3：系统管理前端（登录页、动态菜单/路由、用户/角色/权限/部门/日志页面、按钮权限）
 - [x] 阶段 4：基础数据（模块 4）
-- [ ] 阶段 5：员工与排班（模块 5）
+- [x] 阶段 5：员工与排班（模块 5）
 - [ ] 阶段 6：采购（模块 6）
 - [ ] 阶段 7：库存（模块 7）
 - [ ] 阶段 8：生产（模块 8）
@@ -333,3 +347,30 @@ curl -s -X POST http://localhost:8084/api/auth/login \
 | 参考销售价 | 否 | 数字 |
 | 安全库存 | 否 | 数字 |
 | 状态 | 否 | 启用/停用，或 1/0 |
+
+---
+
+## 18. 阶段 5 员工与排班 API（已实现）
+
+| 方法 | 路径 | 权限码 | 说明 |
+|------|------|--------|------|
+| GET | `/api/hr/positions` | `hr:position:list` | 职位分页 |
+| POST/PUT/DELETE | `/api/hr/positions`、`/{id}` | `hr:position:add/edit/delete` | 职位 CRUD |
+| GET | `/api/hr/employees` | `hr:employee:list` | 员工分页（keyword/deptId/positionId/status） |
+| POST/PUT/DELETE | `/api/hr/employees`、`/{id}` | `hr:employee:add/edit/delete` | 员工 CRUD |
+| GET | `/api/hr/shifts` | `hr:shift:list` | 班次分页 |
+| POST/PUT/DELETE | `/api/hr/shifts`、`/{id}` | `hr:shift:add/edit/delete` | 班次 CRUD |
+| GET | `/api/hr/teams` | `hr:team:list` | 班组分页 |
+| POST/PUT/DELETE | `/api/hr/teams`、`/{id}` | `hr:team:add/edit/delete` | 班组 CRUD |
+| GET | `/api/hr/teams/{id}/members` | `hr:team:list` | 班组成员 |
+| POST | `/api/hr/teams/{id}/members` | `hr:team:edit` | 添加成员 |
+| DELETE | `/api/hr/teams/{id}/members/{employeeId}` | `hr:team:edit` | 移除成员 |
+| GET | `/api/hr/schedules/plans` | `hr:schedule:list` | 排班计划分页 |
+| GET | `/api/hr/schedules/plans/{id}` | `hr:schedule:list` | 计划详情（含明细） |
+| POST/PUT/DELETE | `/api/hr/schedules/plans`、`/{id}` | `hr:schedule:add/edit/delete` | 计划 CRUD（含明细调整） |
+| POST | `/api/hr/schedules/generate` | `hr:schedule:generate` | 智能排班建议 |
+| POST | `/api/hr/schedules/apply` | `hr:schedule:generate` | 应用建议生成计划 |
+| GET | `/api/hr/attendance` | `hr:attendance:list` | 考勤分页 |
+| POST/PUT/DELETE | `/api/hr/attendance`、`/{id}` | `hr:attendance:add/edit/delete` | 考勤 CRUD |
+| GET | `/api/hr/salaries` | `hr:salary:list` | 工资分页 |
+| POST/PUT/DELETE | `/api/hr/salaries`、`/{id}` | `hr:salary:add/edit/delete` | 工资 CRUD |
