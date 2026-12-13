@@ -6,11 +6,13 @@ import com.sistaaa.erp.exception.UnauthorizedException;
 import com.sistaaa.erp.utils.Result;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @Slf4j
 @RestControllerAdvice
@@ -48,6 +50,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     public Result<?> handleConstraint(ConstraintViolationException e) {
         return Result.fail(400, e.getMessage());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public Result<?> handleDataIntegrity(DataIntegrityViolationException e) {
+        log.warn("数据完整性异常: {}", e.getMessage());
+        return Result.fail(400, "存在关联数据或唯一性冲突，无法完成操作");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public Result<?> handleMaxUpload(MaxUploadSizeExceededException e) {
+        return Result.fail(400, "上传文件过大，请控制在 10MB 以内");
     }
 
     @ExceptionHandler(Exception.class)

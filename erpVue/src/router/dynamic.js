@@ -4,6 +4,17 @@ const componentMap = {
   '/system/permissions': () => import('@/views/system/permissions.vue'),
   '/system/depts': () => import('@/views/system/depts.vue'),
   '/system/logs': () => import('@/views/system/logs.vue'),
+  '/masterdata/itemCategories': () => import('@/views/masterdata/categories.vue'),
+  '/masterdata/items': () => import('@/views/masterdata/items.vue'),
+  '/masterdata/bom': () => import('@/views/masterdata/bom.vue'),
+  '/masterdata/processes': () => import('@/views/masterdata/processes.vue'),
+  '/masterdata/processRoutes': () => import('@/views/masterdata/routes.vue'),
+  '/masterdata/workCenters': () => import('@/views/masterdata/workCenters.vue'),
+  '/masterdata/suppliers': () => import('@/views/masterdata/suppliers.vue'),
+  '/masterdata/warehouses': () => import('@/views/masterdata/warehouses.vue'),
+  '/masterdata/locations': () => import('@/views/masterdata/locations.vue'),
+  '/masterdata/codingRules': () => import('@/views/masterdata/codingRules.vue'),
+  '/masterdata/import': () => import('@/views/masterdata/import.vue'),
 }
 
 const ComingSoon = () => import('@/views/ComingSoon.vue')

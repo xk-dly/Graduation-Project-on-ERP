@@ -2,7 +2,7 @@
 
 基于 Spring Boot + MyBatis-Plus + MySQL + Vue 3 + Element Plus 的 ERP 系统，覆盖任务书要求的九大模块，并保留现有销售模块作为附加模块。
 
-> 当前阶段：**阶段 1（数据库）、阶段 2（系统管理后端）、阶段 3（系统管理前端）已完成**；阶段 4-10 待开始。
+> 当前阶段：**阶段 1（数据库）、阶段 2（系统管理后端）、阶段 3（系统管理前端）、阶段 4（基础数据）已完成**；阶段 5-10 待开始。
 > 本文档按模块分节；未完成模块保留标题、内容留空。
 
 ---
@@ -48,7 +48,11 @@
 11_constraints.sql
 20_seed_system.sql
 21_seed_demo.sql
+22_seed_masterdata_permissions.sql
+23_active_code_unique.sql
 ```
+
+> `23b_active_code_unique_remaining.sql` 只用于修复“执行 23 时在 BOM 外键处中断”的已有库；新库不需要执行。
 
 3. `application.yaml` 已从 git 取消追踪（写入 `.gitignore`），本地可明文配置；当前 `url` 已指向 `erp_v2`，旧 `erp` 行保留为注释。
 
@@ -145,7 +149,25 @@ npm run dev
 
 ## 7. 基础数据管理（任务书模块 4）
 
-<!-- 待完成：物料分类、编码规则、物料、BOM、工序、工艺路线、工作中心、供应商、仓库、库位、Excel 导入。 -->
+- 物料分类：基础数据 → 物料分类（`/masterdata/itemCategories`），树形分类 CRUD。
+- 物料管理：基础数据 → 物料管理（`/masterdata/items`）。
+  - 支持关键词、分类、类型、状态筛选；
+  - 新增/编辑/删除物料；维护编码、名称、分类、类型、规格、单位、价格、安全库存；
+  - 批量导入：下载 Excel 模板 → 填写 → 上传，按物料编码新增或更新，逐行校验并返回错误明细；
+  - 数据导入页：基础数据 → 数据导入（`/masterdata/import`）。
+- BOM 管理：基础数据 → BOM 管理（`/masterdata/bom`）。
+  - BOM 主表 + 明细分离；维护父件、版本、产出、状态、生效/失效日期；
+  - 明细行维护子件、用量、损耗率、工序；
+  - 同一产品同一版本唯一。
+- 工序管理：基础数据 → 工序管理（`/masterdata/processes`），工序类型、标准工时、设备类型、默认工作中心。
+- 工艺路线：基础数据 → 工艺路线（`/masterdata/processRoutes`），产品、BOM、工序顺序、标准工时、工作中心。
+- 工作中心：基础数据 → 工作中心（`/masterdata/workCenters`），车间/产线/工位、日产能、机器工时费率、所属部门。
+- 供应商：基础数据 → 供应商管理（`/masterdata/suppliers`），编码、联系人、电话、地址、付款条款。
+- 仓库：基础数据 → 仓库管理（`/masterdata/warehouses`），编码、位置、管理员、容量。
+- 库位：基础数据 → 库位管理（`/masterdata/locations`），所属仓库、库位编码/名称、库区。
+- 编码规则：基础数据 → 编码规则（`/masterdata/codingRules`），规则编码、适用对象、前缀、日期格式、流水号长度/重置周期；支持“生成编码”示例。
+
+> 主数据采用软删除；编码唯一性使用 `active_*` 生成列 + 唯一索引，删除后可以重新创建同一编码，不会被旧软删除记录卡住。
 
 ---
 
@@ -201,7 +223,7 @@ npm run dev
 - [x] 阶段 1：数据库 `erp_v2`（65 表 + 4 视图）、演示数据、ER 图、README 骨架
 - [x] 阶段 2：系统管理后端（模块 1+2+3）
 - [x] 阶段 3：系统管理前端（登录页、动态菜单/路由、用户/角色/权限/部门/日志页面、按钮权限）
-- [ ] 阶段 4：基础数据（模块 4）
+- [x] 阶段 4：基础数据（模块 4）
 - [ ] 阶段 5：员工与排班（模块 5）
 - [ ] 阶段 6：采购（模块 6）
 - [ ] 阶段 7：库存（模块 7）
@@ -264,4 +286,50 @@ curl -s -X POST http://localhost:8084/api/auth/login \
 - 登录后把 `data.accessToken` 放到 `Authorization: Bearer <token>` 访问其他接口；
 - 401 表示未登录/令牌失效/已吊销；403 表示已登录但没有权限；
 - 数据权限：`admin` 全部，`sales_li` 为“本人”，因此 `sales_li` 查询用户列表只看到自己；
-- 阶段 3 将实现前端登录页、动态菜单/路由和系统管理页面。
+- 阶段 3 已实现前端登录页、动态菜单/路由和系统管理页面；阶段 4 已实现基础数据模块。
+
+---
+
+## 17. 阶段 4 基础数据 API（已实现）
+
+| 方法 | 路径 | 权限码 | 说明 |
+|------|------|--------|------|
+| GET | `/api/masterdata/categories` | `masterdata:category:list` | 物料分类树 |
+| POST/PUT/DELETE | `/api/masterdata/categories`、`/{id}` | `masterdata:category:add/edit/delete` | 分类 CRUD |
+| GET | `/api/masterdata/coding-rules` | `masterdata:codingRule:list` | 编码规则列表 |
+| GET | `/api/masterdata/coding-rules/generate?targetType=items` | `masterdata:codingRule:list` | 按规则生成编码 |
+| POST/PUT/DELETE | `/api/masterdata/coding-rules`、`/{id}` | `masterdata:codingRule:add/edit/delete` | 编码规则 CRUD |
+| GET | `/api/masterdata/items` | `masterdata:item:list` | 物料分页（keyword/categoryId/itemType/status） |
+| POST/PUT/DELETE | `/api/masterdata/items`、`/{id}` | `masterdata:item:add/edit/delete` | 物料 CRUD |
+| GET | `/api/masterdata/items/import/template` | `masterdata:item:import` | 下载物料导入模板 |
+| POST | `/api/masterdata/items/import` | `masterdata:item:import` | 上传 Excel 批量导入 |
+| GET | `/api/masterdata/boms` | `masterdata:bom:list` | BOM 主表分页 |
+| GET | `/api/masterdata/boms/{id}` | `masterdata:bom:list` | BOM 详情（含明细） |
+| POST/PUT/DELETE | `/api/masterdata/boms`、`/{id}` | `masterdata:bom:add/edit/delete` | BOM CRUD（主表+明细） |
+| GET | `/api/masterdata/processes` | `masterdata:process:list` | 工序分页 |
+| POST/PUT/DELETE | `/api/masterdata/processes`、`/{id}` | `masterdata:process:add/edit/delete` | 工序 CRUD |
+| GET | `/api/masterdata/process-routes` | `masterdata:route:list` | 工艺路线分页 |
+| POST/PUT/DELETE | `/api/masterdata/process-routes`、`/{id}` | `masterdata:route:add/edit/delete` | 工艺路线 CRUD |
+| GET | `/api/masterdata/work-centers` | `masterdata:workCenter:list` | 工作中心分页 |
+| POST/PUT/DELETE | `/api/masterdata/work-centers`、`/{id}` | `masterdata:workCenter:add/edit/delete` | 工作中心 CRUD |
+| GET | `/api/masterdata/suppliers` | `masterdata:supplier:list` | 供应商分页 |
+| POST/PUT/DELETE | `/api/masterdata/suppliers`、`/{id}` | `masterdata:supplier:add/edit/delete` | 供应商 CRUD |
+| GET | `/api/masterdata/warehouses` | `masterdata:warehouse:list` | 仓库分页 |
+| POST/PUT/DELETE | `/api/masterdata/warehouses`、`/{id}` | `masterdata:warehouse:add/edit/delete` | 仓库 CRUD |
+| GET | `/api/masterdata/warehouse-locations` | `masterdata:location:list` | 库位分页（warehouseId） |
+| POST/PUT/DELETE | `/api/masterdata/warehouse-locations`、`/{id}` | `masterdata:location:add/edit/delete` | 库位 CRUD |
+
+**Excel 导入格式（物料）：**
+
+| 列 | 必填 | 说明 |
+|----|------|------|
+| 物料编码 | 是 | 唯一；重复时更新该物料 |
+| 物料名称 | 是 | |
+| 分类编码 | 否 | 必须已存在，如 `CAT-STEEL` |
+| 物料类型 | 否 | 原材料/半成品/成品/包装材料/其他，或 1-5 |
+| 规格型号 | 否 | |
+| 单位 | 是 | |
+| 参考采购价 | 否 | 数字 |
+| 参考销售价 | 否 | 数字 |
+| 安全库存 | 否 | 数字 |
+| 状态 | 否 | 启用/停用，或 1/0 |

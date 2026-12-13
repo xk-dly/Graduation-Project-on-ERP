@@ -5,7 +5,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-@MapperScan({"com.sistaaa.erp.mapper", "com.sistaaa.erp.system.mapper"})
+@MapperScan({"com.sistaaa.erp.mapper", "com.sistaaa.erp.system.mapper", "com.sistaaa.erp.masterdata.mapper"})
 public class ErpApplication {
 
     public static void main(String[] args) {

@@ -150,7 +150,8 @@
 - [x] 阶段 1：`erp_v2` 建库 + 65 表 + 4 视图 + 系统演示数据 + `erp/docs/ER_DIAGRAM.md` + README 骨架（2026-12-13 完成）
 - [x] 阶段 2：系统管理后端（模块 1+2+3）已完成（2026-12-13）
 - [x] 阶段 3：系统管理前端（登录页、动态菜单/路由、用户/角色/权限/部门/日志页面、按钮权限）已完成（2026-12-13）
-- [ ] 阶段 4-9：基础数据 → 员工排班 → 采购 → 库存 → 生产 → 成本财务
+- [x] 阶段 4：基础数据（物料分类、物料、BOM、工序、工艺路线、工作中心、供应商、仓库、库位、编码规则、Excel 导入）已完成（2026-12-13）
+- [ ] 阶段 5-9：员工排班 → 采购 → 库存 → 生产 → 成本财务
 - [ ] 阶段 10：销售适配 + 总验收
 
 **本轮约束：不修改任何代码文件，只创建/更新本笔记。**
@@ -383,3 +384,45 @@
 - 阶段 4-9 业务模块页面尚未实现，动态菜单中显示 ComingSoon 占位。
 - 旧业务模块（items/sales 等）仍未适配 `erp_v2`，旧页面未启用。
 - 下一步：阶段 4 基础数据（物料分类、物料、BOM、工序、工艺路线、工作中心、供应商、仓库、库位、Excel 导入）。
+
+---
+
+## 12. 阶段 4 记录（2026-12-13，基础数据已完成）
+
+### 12.1 后端
+
+- 新增 `com.sistaaa.erp.masterdata` 包：12 个 Entity、12 个 Mapper、10 个 Service/Impl、10 个 Controller、DTO/VO。
+- 覆盖：物料分类、编码规则、物料、BOM 主表+明细、工序、工艺路线、工作中心、供应商、仓库、库位。
+- Excel：`poi-ooxml 4.1.2`；物料模板下载、批量导入（按物料编码新增/更新、逐行校验、错误明细写入 `import_batches.error_detail`）。
+- 权限：新增编码规则菜单 211 + 基础数据按钮 2011-2113；`22_seed_masterdata_permissions.sql` 补齐角色权限；admin 共 101 个权限。
+- 软删除编码复用：新增 `23_active_code_unique.sql`，用 `active_*` 生成列 + 唯一索引，解决“软删除后同一编码无法重建”的唯一约束问题。
+- 遇到并修复：
+  - 旧/新 `BomController`、`BomServiceImpl`、`BomMapper` Bean 名冲突：新类显式命名 / Mapper 改名 `MasterBomMapper`；
+  - Excel 导入错误信息含换行导致 JSON 列非法：错误消息清洗 + JSON 转义；
+  - 软删除物料编码重复导入：增加包含已删除记录的查询与复活逻辑；
+  - 编译必须使用 JDK 17（本机 `JAVA_HOME` 默认 JDK 8）。
+
+### 12.2 前端
+
+- `src/api/masterdata.ts`：全部基础数据接口 + 模板下载/导入。
+- `src/components/masterdata/SimpleCrudPage.vue`：通用 CRUD 页面（搜索、分页、表单、权限按钮）。
+- 页面：`views/masterdata/categories.vue`、`items.vue`、`bom.vue`、`processes.vue`、`routes.vue`、`workCenters.vue`、`suppliers.vue`、`warehouses.vue`、`locations.vue`、`codingRules.vue`、`import.vue`。
+- 动态路由映射已加入全部 `/masterdata/*` 菜单路径。
+
+### 12.3 实测
+
+- 后端启动成功（8084），全部列表接口 200：分类 6、物料 10、BOM 4、工序 5、路线 10、工作中心 3、供应商 3、仓库 3、库位 5、编码规则 4。
+- API：供应商 CRUD、BOM 创建/详情/更新/删除通过。
+- Excel：模板下载 3.5KB；导入 2 行，成功 1、失败 1，错误明细正确返回。
+- UI（Playwright + 本机 Chrome）：
+  - 全部 11 个基础数据页面正常加载，无控制台错误；
+  - 通用 CRUD 页面供应商新增/删除通过；
+  - 物料新增/删除通过；
+  - 数据导入页上传 Excel，显示“导入完成 成功 1 失败 1”；
+  - 侧边栏基础数据菜单包含编码规则；BOM 弹窗明细行正常。
+
+### 12.4 未做 / 下一步
+
+- 阶段 4 只做基础数据；采购/库存/生产/财务尚未开始，动态菜单中仍显示 ComingSoon。
+- 后端 8084、worktree 前端 5174 正在运行。
+- 下一步：阶段 5 员工与排班（员工、职位、班次、班组、排班、考勤、工资、智能排班）。
