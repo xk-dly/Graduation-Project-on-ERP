@@ -1,267 +1,150 @@
 <template>
-  <div class="page-container">
-    <!-- 头部 -->
-    <AppHeader
-      title="首页"
-      subtitle="今日概况 · 关键指标"
-      :icon="HomeFilled"
-      gradient="linear-gradient(135deg, #6c5ce7, #a29bfe)"
-    />
+  <div class="home-page">
+    <div class="welcome-card">
+      <div>
+        <h1>你好，{{ userStore.displayName }}</h1>
+        <p>欢迎使用 ERP 管理系统。当前角色：{{ roleNames }}</p>
+      </div>
+      <el-tag type="success" effect="dark">系统运行中</el-tag>
+    </div>
 
-    <!-- 统计卡片 -->
-    <LoadingSkeleton v-if="loading" type="card" :cols="4" :count="4" />
+    <el-row :gutter="16" class="cards">
+      <el-col :xs="12" :sm="12" :md="6" v-for="card in cards" :key="card.label">
+        <el-card shadow="never" class="stat-card">
+          <div class="stat-label">{{ card.label }}</div>
+          <div class="stat-value">{{ card.value }}</div>
+          <div class="stat-hint">{{ card.hint }}</div>
+        </el-card>
+      </el-col>
+    </el-row>
 
-    <template v-else>
-      <!-- 快捷操作 -->
-      <section class="quick-actions">
-        <h3 class="section-title">快捷操作</h3>
-        <div class="actions-grid">
-          <div
-            v-for="action in quickActions"
-            :key="action.label"
-            class="action-card"
-            :style="{ '--action-color': action.color }"
-            @click="action.handler"
-          >
-            <div class="action-icon" :style="{ background: action.gradient }">
-              <el-icon :size="22" color="#fff">
-                <component :is="action.icon" />
-              </el-icon>
-            </div>
-            <div class="action-info">
-              <span class="action-label">{{ action.label }}</span>
-              <span class="action-desc">{{ action.desc }}</span>
-            </div>
-            <el-icon class="action-arrow" color="#c0c4cc"><ArrowRight /></el-icon>
-          </div>
-        </div>
-      </section>
+    <el-card shadow="never">
+      <template #header>
+        <span>快捷入口</span>
+      </template>
+      <div class="quick-links">
+        <el-button
+          v-for="link in quickLinks"
+          :key="link.path"
+          v-permission="link.permission"
+          type="primary"
+          plain
+          @click="$router.push(link.path)"
+        >
+          {{ link.label }}
+        </el-button>
+      </div>
+    </el-card>
 
-      <!-- 近期数据 -->
-      <section class="recent-section">
-        <div class="recent-panel">
-          <h3 class="section-title">近期订单</h3>
-          <EmptyState
-            title="暂无订单"
-            description="近期没有新的订单记录"
-            :icon="Tickets"
-            inline
-          />
-        </div>
-
-        <div class="recent-panel">
-          <h3 class="section-title">库存预警</h3>
-          <EmptyState
-            title="库存正常"
-            description="当前没有库存预警"
-            :icon="SuccessFilled"
-            icon-color="#00b894"
-            inline
-          />
-        </div>
-      </section>
-    </template>
+    <el-card shadow="never">
+      <template #header>
+        <span>当前账号</span>
+      </template>
+      <el-descriptions :column="3" border>
+        <el-descriptions-item label="用户名">{{ user.username || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="姓名">{{ user.realName || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="部门">{{ user.deptName || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="角色">{{ roleNames }}</el-descriptions-item>
+        <el-descriptions-item label="权限数量">{{ userStore.permissions.length }}</el-descriptions-item>
+        <el-descriptions-item label="账号状态">
+          {{ user.status === 1 ? '启用' : user.status === 0 ? '待审核' : '停用' }}
+        </el-descriptions-item>
+      </el-descriptions>
+    </el-card>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import {
-  HomeFilled,
-  Plus,
-  Tickets,
-  ArrowRight,
-  SuccessFilled,
-  DataAnalysis,
-  Connection,
-} from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { computed } from 'vue'
+import { useUserStore } from '@/stores/user'
 
-import AppHeader from '@/components/AppHeader.vue'
-import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
-import EmptyState from '@/components/EmptyState.vue'
-import { getItemList } from '@/api/items'
-import { getBomList } from '@/api/bom'
+const userStore = useUserStore()
+const user = computed(() => userStore.user || {})
+const roleNames = computed(
+  () => (userStore.roles || []).map((role) => role.roleName).join('、') || '未分配',
+)
 
-const router = useRouter()
-const loading = ref(true)
-
-async function loadDashboard() {
-  loading.value = true
-  try {
-    await Promise.allSettled([
-      getItemList(),
-      getBomList(),
-    ])
-  } catch (e) {
-    ElMessage.error('加载首页数据失败')
-    console.error(e)
-  } finally {
-    loading.value = false
-  }
-}
-
-const quickActions = [
+const cards = computed(() => [
   {
-    label: '新增物料',
-    desc: '添加新产品物料信息',
-    icon: Plus,
-    gradient: 'linear-gradient(135deg, #6c5ce7, #a29bfe)',
-    color: '#6c5ce7',
-    handler: () => router.push('/product/items'),
+    label: '我的权限',
+    value: userStore.permissions.length,
+    hint: '当前账号拥有的权限项',
   },
   {
-    label: '新建订单',
-    desc: '创建销售或采购订单',
-    icon: Tickets,
-    gradient: 'linear-gradient(135deg, #00b894, #55efc4)',
-    color: '#00b894',
-    handler: () => router.push('/order'),
+    label: '我的角色',
+    value: userStore.roles.length,
+    hint: roleNames.value,
   },
   {
-    label: '数据看板',
-    desc: '查看业务数据分析',
-    icon: DataAnalysis,
-    gradient: 'linear-gradient(135deg, #0984e3, #74b9ff)',
-    color: '#0984e3',
-    handler: () => router.push('/view'),
+    label: '所属部门',
+    value: user.value.deptName || '-',
+    hint: '数据权限归属部门',
   },
   {
-    label: 'BOM 管理',
-    desc: '管理产品物料清单',
-    icon: Connection,
-    gradient: 'linear-gradient(135deg, #f39c12, #fdcb6e)',
-    color: '#e67e22',
-    handler: () => router.push('/product/bom'),
+    label: '账号状态',
+    value: user.value.status === 1 ? '正常' : '待处理',
+    hint: user.value.mustChangePassword === 1 ? '下次登录需修改密码' : '账号安全状态正常',
   },
+])
+
+const quickLinks = [
+  { label: '用户管理', path: '/system/users', permission: 'system:user:list' },
+  { label: '角色管理', path: '/system/roles', permission: 'system:role:list' },
+  { label: '权限管理', path: '/system/permissions', permission: 'system:permission:list' },
+  { label: '部门管理', path: '/system/depts', permission: 'system:dept:list' },
+  { label: '操作日志', path: '/system/logs', permission: 'system:log:list' },
 ]
-
-onMounted(() => {
-  loadDashboard()
-})
 </script>
 
 <style scoped>
-.page-container {
-  padding: 24px 32px;
-  min-height: 100vh;
-  background: var(--bg-page);
-  font-family: var(--font-family);
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.section-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--txt-body);
-  margin-bottom: 16px;
-}
-
-/* ─── 快捷操作 ─── */
-.quick-actions {
-  margin-bottom: 24px;
-}
-
-.actions-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-}
-
-.action-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px 20px;
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(12px);
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.03);
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.action-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.08);
-  border-color: var(--action-color);
-}
-
-.action-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.action-info {
-  flex: 1;
+.home-page {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 16px;
 }
-
-.action-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--txt-body);
+.welcome-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px 28px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+  color: #fff;
+  box-shadow: 0 16px 40px rgba(108, 92, 231, 0.25);
 }
-
-.action-desc {
+.welcome-card h1 {
+  margin: 0;
+  font-size: 24px;
+}
+.welcome-card p {
+  margin: 8px 0 0;
+  opacity: 0.9;
+  font-size: 13px;
+}
+.cards {
+  row-gap: 16px;
+}
+.stat-card {
+  border: 1px solid var(--border-light);
+}
+.stat-label {
+  color: var(--txt-secondary);
+  font-size: 13px;
+}
+.stat-value {
+  margin-top: 8px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--txt-primary);
+}
+.stat-hint {
+  margin-top: 6px;
+  color: var(--txt-tertiary);
   font-size: 12px;
-  color: var(--txt-muted);
 }
-
-.action-arrow {
-  flex-shrink: 0;
-  transition: transform 0.3s ease;
-}
-
-.action-card:hover .action-arrow {
-  transform: translateX(4px);
-}
-
-/* ─── 近期数据 ─── */
-.recent-section {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-}
-
-.recent-panel {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.03);
-  padding: 20px 24px;
-}
-
-/* ─── 响应式 ─── */
-@media (max-width: 1200px) {
-  .page-container {
-    padding: 16px;
-  }
-  .actions-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .recent-section {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 768px) {
-  .page-container {
-    padding: 16px;
-  }
-  .actions-grid {
-    grid-template-columns: 1fr;
-  }
+.quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 </style>

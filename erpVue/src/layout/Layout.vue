@@ -1,239 +1,70 @@
 <template>
-  <el-container style="height: 100vh; display: flex">
-    <!-- 左侧侧边栏 -->
-    <el-aside
-      :width="isCollapsed ? '64px' : '240px'"
-      class="app-sidebar"
-    >
-      <!-- Logo 区域 -->
+  <el-container class="app-shell">
+    <el-aside :width="isCollapsed ? '64px' : '240px'" class="app-sidebar">
       <div class="sidebar-header" :class="{ collapsed: isCollapsed }">
-        <div class="logo-wrapper">
-          <span class="logo-icon">ERP</span>
-        </div>
+        <div class="logo-wrapper"><span class="logo-icon">ERP</span></div>
         <transition name="fade">
           <span v-if="!isCollapsed" class="logo-text">ERP 管理系统</span>
         </transition>
       </div>
 
-      <!-- 导航菜单 -->
       <el-menu
-        :default-active="$route.path"
+        :default-active="activeTab"
         :collapse="isCollapsed"
         router
         mode="vertical"
         class="sidebar-menu"
       >
-        <!-- 首页 & 看板 -->
         <el-menu-item index="/home">
           <el-icon><HomeFilled /></el-icon>
           <template #title>首页</template>
         </el-menu-item>
-        <el-menu-item index="/view">
-          <el-icon><DataAnalysis /></el-icon>
-          <template #title>数据看板</template>
-        </el-menu-item>
-        <el-menu-item index="/test">
-          <template #title>测试页面</template>
-        </el-menu-item>
-
-        <!-- 销售管理 -->
-        <el-sub-menu index="/sales">
-          <template #title>
-            <el-icon><ShoppingCart /></el-icon>
-            <span>销售管理</span>
-          </template>
-          <el-menu-item index="/sales/orders">
-            <el-icon><List /></el-icon>
-            <template #title>销售订单</template>
-          </el-menu-item>
-          <el-menu-item index="/sales/customers">
-            <el-icon><UserFilled /></el-icon>
-            <template #title>客户管理</template>
-          </el-menu-item>
-        </el-sub-menu>
-
-        <!-- 产品管理 -->
-        <el-sub-menu index="/product">
-          <template #title>
-            <el-icon><Box /></el-icon>
-            <span>产品管理</span>
-          </template>
-          <el-menu-item index="/product/items">
-            <el-icon><Goods /></el-icon>
-            <template #title>物料管理</template>
-          </el-menu-item>
-          <el-menu-item index="/product/bom">
-            <el-icon><Connection /></el-icon>
-            <template #title>产品 BOM</template>
-          </el-menu-item>
-          <el-menu-item index="/product/info">
-            <el-icon><Document /></el-icon>
-            <template #title>产品信息</template>
-          </el-menu-item>
-          <el-menu-item index="/product/price">
-            <el-icon><Coin /></el-icon>
-            <template #title>销售价格</template>
-          </el-menu-item>
-        </el-sub-menu>
-
-        <!-- 采购管理 -->
-        <el-sub-menu index="/purchase">
-          <template #title>
-            <el-icon><Tickets /></el-icon>
-            <span>采购管理</span>
-          </template>
-          <el-menu-item index="/purchase/orders">
-            <el-icon><Document /></el-icon>
-            <template #title>采购订单</template>
-          </el-menu-item>
-          <el-menu-item index="/purchase/suppliers">
-            <el-icon><Van /></el-icon>
-            <template #title>供应商管理</template>
-          </el-menu-item>
-        </el-sub-menu>
-
-        <!-- 库存管理 -->
-        <el-sub-menu index="/inventory">
-          <template #title>
-            <el-icon><Box /></el-icon>
-            <span>库存管理</span>
-          </template>
-          <el-menu-item index="/inventory/stock">
-            <el-icon><Memo /></el-icon>
-            <template #title>库存管理</template>
-          </el-menu-item>
-          <el-menu-item index="/inventory/warehouses">
-            <el-icon><HomeFilled /></el-icon>
-            <template #title>仓库管理</template>
-          </el-menu-item>
-          <el-menu-item index="/inventory/movements">
-            <el-icon><List /></el-icon>
-            <template #title>库存流水</template>
-          </el-menu-item>
-        </el-sub-menu>
-
-        <!-- 生产管理 -->
-        <el-sub-menu index="/production">
-          <template #title>
-            <el-icon><Setting /></el-icon>
-            <span>生产管理</span>
-          </template>
-          <el-menu-item index="/production/work-orders">
-            <el-icon><Memo /></el-icon>
-            <template #title>生产工单</template>
-          </el-menu-item>
-          <el-menu-item index="/production/equipment">
-            <el-icon><Monitor /></el-icon>
-            <template #title>设备管理</template>
-          </el-menu-item>
-          <el-menu-item index="/production/log">
-            <el-icon><Document /></el-icon>
-            <template #title>生产日志</template>
-          </el-menu-item>
-          <el-menu-item index="/production/reports">
-            <el-icon><DataAnalysis /></el-icon>
-            <template #title>生产报表</template>
-          </el-menu-item>
-        </el-sub-menu>
-
-        <!-- 人事管理 -->
-        <el-sub-menu index="/hr">
-          <template #title>
-            <el-icon><Avatar /></el-icon>
-            <span>人事管理</span>
-          </template>
-          <el-menu-item index="/hr/employees">
-            <el-icon><UserFilled /></el-icon>
-            <template #title>员工管理</template>
-          </el-menu-item>
-          <el-menu-item index="/hr/attendance">
-            <el-icon><Clock /></el-icon>
-            <template #title>考勤管理</template>
-          </el-menu-item>
-          <el-menu-item index="/hr/salary">
-            <el-icon><Money /></el-icon>
-            <template #title>工资管理</template>
-          </el-menu-item>
-        </el-sub-menu>
-
-        <!-- 财务管理 -->
-        <el-sub-menu index="/finance">
-          <template #title>
-            <el-icon><Coin /></el-icon>
-            <span>财务管理</span>
-          </template>
-          <el-menu-item index="/finance/payables">
-            <el-icon><Sell /></el-icon>
-            <template #title>应付账款</template>
-          </el-menu-item>
-          <el-menu-item index="/finance/receivables">
-            <el-icon><CreditCard /></el-icon>
-            <template #title>应收账款</template>
-          </el-menu-item>
-          <el-menu-item index="/finance/order-costs">
-            <el-icon><TrendCharts /></el-icon>
-            <template #title>订单成本</template>
-          </el-menu-item>
-        </el-sub-menu>
-
-        <!-- 系统管理 -->
-        <el-sub-menu index="/system">
-          <template #title>
-            <el-icon><Tools /></el-icon>
-            <span>系统管理</span>
-          </template>
-          <el-menu-item index="/system/users">
-            <el-icon><User /></el-icon>
-            <template #title>用户管理</template>
-          </el-menu-item>
-          <el-menu-item index="/system/permissions">
-            <el-icon><Lock /></el-icon>
-            <template #title>权限管理</template>
-          </el-menu-item>
-          <el-menu-item index="/system/user-log">
-            <el-icon><Notebook /></el-icon>
-            <template #title>操作日志</template>
-          </el-menu-item>
-        </el-sub-menu>
+        <SidebarItem v-for="item in userStore.menus" :key="item.id" :item="item" />
       </el-menu>
 
-      <!-- 侧边栏底部 -->
       <div class="sidebar-footer">
         <el-tooltip :content="isCollapsed ? '展开侧栏' : '折叠侧栏'" placement="right">
           <el-button
             :icon="isCollapsed ? Expand : Fold"
             text
             class="collapse-btn"
-            @click="toggleCollapse"
+            @click="isCollapsed = !isCollapsed"
           />
         </el-tooltip>
         <div v-if="!isCollapsed" class="user-info">
           <el-avatar :size="28" icon="UserFilled" />
-          <span class="username">管理员</span>
+          <span class="username">{{ userStore.displayName }}</span>
         </div>
       </div>
     </el-aside>
 
-    <!-- 右侧内容区 -->
     <el-container class="main-container">
-      <!-- 顶部: 面包屑 + 标签页 -->
       <el-header class="app-header-bar">
         <div class="header-top">
-          <div class="breadcrumb-area">
-            <el-breadcrumb separator="/">
-              <el-breadcrumb-item :to="{ path: '/home' }">首页</el-breadcrumb-item>
-              <el-breadcrumb-item v-if="currentTitle && $route.path !== '/home'">
-                {{ currentTitle }}
-              </el-breadcrumb-item>
-            </el-breadcrumb>
-          </div>
+          <el-breadcrumb separator="/">
+            <el-breadcrumb-item :to="{ path: '/home' }">首页</el-breadcrumb-item>
+            <el-breadcrumb-item v-if="currentTitle && $route.path !== '/home'">
+              {{ currentTitle }}
+            </el-breadcrumb-item>
+          </el-breadcrumb>
           <div class="header-actions">
-            <el-tooltip content="全局搜索" placement="bottom">
-              <el-button :icon="Search" circle text @click="handleGlobalSearch" />
-            </el-tooltip>
             <el-tooltip content="刷新" placement="bottom">
-              <el-button :icon="Refresh" circle text @click="refreshCurrentPage" />
+              <el-button :icon="Refresh" circle text @click="refreshPage" />
             </el-tooltip>
+            <el-dropdown trigger="click" @command="handleCommand">
+              <span class="user-trigger">
+                <el-avatar :size="28" icon="UserFilled" />
+                <span class="user-name">{{ userStore.displayName }}</span>
+                <el-icon><ArrowDown /></el-icon>
+              </span>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="profile">个人信息</el-dropdown-item>
+                  <el-dropdown-item command="password">修改密码</el-dropdown-item>
+                  <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </div>
         </div>
 
@@ -254,7 +85,6 @@
         </el-tabs>
       </el-header>
 
-      <!-- 页面内容 -->
       <el-main class="app-main-content">
         <router-view v-slot="{ Component }">
           <transition name="page-fade" mode="out-in">
@@ -263,48 +93,55 @@
         </router-view>
       </el-main>
     </el-container>
+
+    <el-dialog v-model="pwdVisible" title="修改密码" width="440px" destroy-on-close>
+      <el-form ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-width="90px">
+        <el-form-item label="原密码" prop="oldPassword">
+          <el-input v-model="pwdForm.oldPassword" type="password" show-password />
+        </el-form-item>
+        <el-form-item label="新密码" prop="newPassword">
+          <el-input v-model="pwdForm.newPassword" type="password" show-password />
+        </el-form-item>
+        <el-form-item label="确认密码" prop="confirmPassword">
+          <el-input v-model="pwdForm.confirmPassword" type="password" show-password />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="pwdVisible = false">取消</el-button>
+        <el-button type="primary" :loading="pwdSubmitting" @click="submitPassword">确定</el-button>
+      </template>
+    </el-dialog>
   </el-container>
 </template>
 
 <script setup>
-import { ref, watch, computed } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  HomeFilled, DataAnalysis,
-  ShoppingCart, List, UserFilled,
-  Box, Document, Connection, Goods, Coin,
-  Tickets, Van,
-  Memo, Setting, Monitor,
-  Avatar, Clock, Money,
-  Sell, CreditCard, TrendCharts,
-  Tools, User, Lock, Notebook,
-  Expand, Fold, Search, Refresh,
+  HomeFilled, Fold, Expand, Refresh, ArrowDown, UserFilled,
 } from '@element-plus/icons-vue'
+import SidebarItem from './SidebarItem.vue'
+import { useUserStore } from '@/stores/user'
+import { resetDynamicRoutes } from '@/router/dynamic'
+import { changePassword } from '@/api/auth'
+import { clearTokens } from '@/utils/auth'
 
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
 
 const isCollapsed = ref(false)
-function toggleCollapse() {
-  isCollapsed.value = !isCollapsed.value
-}
-
 const currentTitle = computed(() => route.meta?.title || '')
-
 const tabList = ref([{ path: '/home', title: '首页' }])
-const activeTab = ref('')
+const activeTab = ref(route.path)
 
 watch(
   () => route.path,
-  (newPath) => {
-    activeTab.value = newPath
-    const currentRoute = route.matched[1]
-    if (!currentRoute) return
-    const title = currentRoute.meta.title
-    const path = currentRoute.path
-    const hasTab = tabList.value.some((item) => item.path === path)
-    if (!hasTab) {
+  (path) => {
+    activeTab.value = path
+    const title = route.meta?.title
+    if (title && !tabList.value.some((item) => item.path === path)) {
       tabList.value.push({ path, title })
     }
   },
@@ -323,24 +160,97 @@ function tabRemove(path) {
   tabList.value = tabList.value.filter((item) => item.path !== path)
   if (path === route.path) {
     const last = tabList.value[tabList.value.length - 1]
-    router.push(last.path)
+    router.push(last ? last.path : '/home')
   }
 }
 
-function handleGlobalSearch() {
-  ElMessage.info('全局搜索功能即将推出')
+function refreshPage() {
+  const current = route.fullPath
+  router.push('/redirect' + current).then(() => router.push(current))
 }
 
-function refreshCurrentPage() {
-  const currentRoute = route.fullPath
-  router.push('/redirect' + currentRoute).then(() => {
-    router.push(currentRoute)
-  })
+function showProfile() {
+  const user = userStore.user || {}
+  const roles = (userStore.roles || []).map((r) => r.roleName).join('、') || '无'
+  ElMessageBox.alert(
+    `用户名：${user.username || '-'}\n姓名：${user.realName || '-'}\n部门：${user.deptName || '-'}\n角色：${roles}\n权限数量：${userStore.permissions.length}`,
+    '个人信息',
+    { confirmButtonText: '知道了' },
+  )
+}
+
+const pwdVisible = ref(false)
+const pwdSubmitting = ref(false)
+const pwdFormRef = ref()
+const pwdForm = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' })
+const pwdRules = {
+  oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
+  newPassword: [
+    { required: true, message: '请输入新密码', trigger: 'blur' },
+    { min: 6, max: 64, message: '密码长度 6-64', trigger: 'blur' },
+  ],
+  confirmPassword: [
+    { required: true, message: '请再次输入新密码', trigger: 'blur' },
+    {
+      validator: (rule, value, callback) => {
+        if (value !== pwdForm.newPassword) {
+          callback(new Error('两次输入的密码不一致'))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'blur',
+    },
+  ],
+}
+
+async function submitPassword() {
+  await pwdFormRef.value.validate()
+  pwdSubmitting.value = true
+  try {
+    await changePassword({ oldPassword: pwdForm.oldPassword, newPassword: pwdForm.newPassword })
+    ElMessage.success('密码已修改，请重新登录')
+    pwdVisible.value = false
+    userStore.reset()
+    clearTokens()
+    resetDynamicRoutes(router)
+    router.replace('/login')
+  } finally {
+    pwdSubmitting.value = false
+  }
+}
+
+async function handleCommand(command) {
+  if (command === 'profile') {
+    showProfile()
+    return
+  }
+  if (command === 'password') {
+    pwdForm.oldPassword = ''
+    pwdForm.newPassword = ''
+    pwdForm.confirmPassword = ''
+    pwdVisible.value = true
+    return
+  }
+  if (command === 'logout') {
+    try {
+      await ElMessageBox.confirm('确定退出登录吗？', '提示', { type: 'warning' })
+    } catch (e) {
+      return
+    }
+    await userStore.logout()
+    resetDynamicRoutes(router)
+    router.replace('/login')
+  }
 }
 </script>
 
 <style scoped>
-/* ─── 侧边栏 ─── */
+.app-shell {
+  height: 100vh;
+  display: flex;
+}
+
 .app-sidebar {
   background-color: var(--bg-sidebar);
   display: flex;
@@ -365,7 +275,6 @@ function refreshCurrentPage() {
   justify-content: center;
   padding: 0;
 }
-
 .logo-wrapper {
   width: 36px;
   height: 36px;
@@ -384,7 +293,6 @@ function refreshCurrentPage() {
   letter-spacing: 1px;
   font-family: var(--font-mono);
 }
-
 .logo-text {
   color: var(--aside-text-active);
   font-weight: 700;
@@ -393,7 +301,6 @@ function refreshCurrentPage() {
   letter-spacing: 0.5px;
 }
 
-/* 菜单 */
 .sidebar-menu {
   flex: 1;
   overflow-y: auto;
@@ -401,18 +308,15 @@ function refreshCurrentPage() {
   border-right: none !important;
   padding: 4px 0;
 }
-
 .sidebar-menu:not(.el-menu--collapse) {
   width: 240px;
 }
-
 .sidebar-menu .el-menu-item .el-icon,
 .sidebar-menu .el-sub-menu__title .el-icon {
   font-size: 18px;
   margin-right: 8px;
 }
 
-/* 侧边栏底部 */
 .sidebar-footer {
   display: flex;
   align-items: center;
@@ -439,10 +343,8 @@ function refreshCurrentPage() {
 .username {
   color: var(--aside-text);
   font-size: 13px;
-  white-space: nowrap;
 }
 
-/* ─── 顶栏 ─── */
 .app-header-bar {
   height: auto !important;
   background: var(--bg-header);
@@ -454,42 +356,40 @@ function refreshCurrentPage() {
   flex-direction: column;
   z-index: var(--z-header);
 }
-
 .header-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 40px;
-  padding-top: 4px;
+  height: 48px;
 }
-
-.breadcrumb-area {
-  display: flex;
-  align-items: center;
-}
-
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
 }
 .header-actions .el-button {
   color: var(--txt-secondary);
 }
+.user-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--txt-secondary);
+}
+.user-name {
+  font-size: 13px;
+}
 
-/* 标签页 */
 .app-tabs {
   margin-top: 0;
 }
-
-/* ─── 主体内容区 ─── */
 .app-main-content {
   background: var(--bg-page);
-  padding: 0;
+  padding: 16px;
   overflow-y: auto;
 }
 
-/* ─── 过渡动画 ─── */
 .page-fade-enter-active,
 .page-fade-leave-active {
   transition: opacity 0.2s ease, transform 0.2s ease;
@@ -502,7 +402,6 @@ function refreshCurrentPage() {
   opacity: 0;
   transform: translateY(-8px);
 }
-
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.2s ease;

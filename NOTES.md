@@ -149,7 +149,7 @@
 - [x] 复述最终执行流程，用户已确认（仅要求：新建 Mermaid ER 图、尽量用 MyBatis-Plus、不截图、必须用 VO/DTO）
 - [x] 阶段 1：`erp_v2` 建库 + 65 表 + 4 视图 + 系统演示数据 + `erp/docs/ER_DIAGRAM.md` + README 骨架（2026-12-13 完成）
 - [x] 阶段 2：系统管理后端（模块 1+2+3）已完成（2026-12-13）
-- [ ] 阶段 3：系统管理前端
+- [x] 阶段 3：系统管理前端（登录页、动态菜单/路由、用户/角色/权限/部门/日志页面、按钮权限）已完成（2026-12-13）
 - [ ] 阶段 4-9：基础数据 → 员工排班 → 采购 → 库存 → 生产 → 成本财务
 - [ ] 阶段 10：销售适配 + 总验收
 
@@ -330,3 +330,56 @@
 - 前端系统管理页面未做（阶段 3）。
 - 旧业务模块（items/sales 等）尚未适配 `erp_v2` 新字段，旧接口暂不可用。
 - 下一步：阶段 3 系统管理前端（登录页、动态菜单/路由、系统管理页面、按钮权限），完成后停下等用户验收。
+
+---
+
+## 11. 阶段 3 记录（2026-12-13，系统管理前端已完成）
+
+### 11.1 前端结构与文件
+
+- `src/utils/auth.js`：token 本地存储（access/refresh）。
+- `src/utils/request.ts`：请求自动带 Bearer token；401 时用 refresh token 无感刷新，并发请求排队；刷新失败清 token 跳登录。
+- `src/api/auth.ts`、`src/api/system.ts`：认证与系统管理接口封装。
+- `src/stores/user.js`：用户、角色、权限、菜单状态；登录、加载用户、退出。
+- `src/directives/permission.js`：`v-permission` 按钮权限指令。
+- `src/router/index.js`：公开路由 + 全局守卫；`src/router/dynamic.js`：菜单树转动态路由。
+- `src/layout/Layout.vue`、`src/layout/SidebarItem.vue`：动态菜单、用户下拉、修改密码、退出登录、标签页。
+- 页面：
+  - `src/views/login/Login.vue`、`Register.vue`；
+  - `src/views/system/users.vue`、`roles.vue`、`permissions.vue`、`depts.vue`、`logs.vue`；
+  - `src/views/Home.vue`（新首页看板，不再调用旧 items/BOM 接口）；
+  - `src/views/ComingSoon.vue`（未实现模块占位）、`src/views/error/403.vue`、`404.vue`。
+
+### 11.2 已实现功能
+
+- 登录/退出、Token 存储、401 自动刷新、刷新失败跳登录。
+- 动态菜单与动态路由；未实现模块显示“该模块将在后续阶段实现”。
+- 按钮权限 `v-permission`；接口权限由后端 `@RequiresPermission` 校验。
+- 用户管理：分页/筛选/新增/编辑/删除/启停用/审核/重置密码/分配角色/权限增量预览。
+- 角色管理：新增/编辑/删除/角色权限树模板/数据范围/层级。
+- 权限管理：目录/菜单/按钮/接口权限树 CRUD。
+- 部门管理：部门树 CRUD。
+- 操作日志：类型/关键词/日期筛选与分页。
+- 修改密码、个人信息、退出登录。
+
+### 11.3 实测结果
+
+- `npm run build` 构建通过。
+- 本 worktree 前端启动在 **5174**（用户原有 5173 未停、未影响），后端 8084。
+- Playwright（本机 Chrome）实测：
+  - 登录成功，首页显示用户、角色、权限数量；
+  - 直接访问 `/system/users`、`/system/roles`、`/system/permissions`、`/system/depts`、`/system/logs` 均正常（刷新页面也不 404）；
+  - 破坏 access token 后访问页面，自动 refresh 成功，页面继续加载；
+  - 通过 UI 新增用户并删除成功；
+  - 角色新增弹窗权限树 **69** 个节点；权限/部门新增弹窗正常；
+  - 注册页正常；
+  - 退出登录后 token 清空并回到 `/login`；
+  - `sales_li` 用户列表只显示本人 1 条，且看不到“新增角色”按钮；
+  - 未实现模块（如 `/masterdata/items`）显示“该模块将在后续阶段实现”；
+  - 控制台无异常，网络无失败（仅 token 刷新测试产生一次预期 401）。
+
+### 11.4 未做 / 下一步
+
+- 阶段 4-9 业务模块页面尚未实现，动态菜单中显示 ComingSoon 占位。
+- 旧业务模块（items/sales 等）仍未适配 `erp_v2`，旧页面未启用。
+- 下一步：阶段 4 基础数据（物料分类、物料、BOM、工序、工艺路线、工作中心、供应商、仓库、库位、Excel 导入）。

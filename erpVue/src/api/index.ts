@@ -38,3 +38,7 @@ export * from './orderCosts'
 export * from './permission'
 export * from './userLog'
 export * from './user'
+
+// 认证与系统管理（阶段 2/3）
+export * from './auth'
+export * from './system'
