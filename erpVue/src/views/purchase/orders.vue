@@ -249,7 +249,16 @@
         <el-table-column prop="changeNo" label="变更单号" width="140" />
         <el-table-column prop="changeTypeText" label="类型" width="100" />
         <el-table-column prop="changeReason" label="变更原因" min-width="150" />
-        <el-table-column prop="afterData" label="变更后数据" min-width="200" show-overflow-tooltip />
+        <el-table-column label="变更内容" min-width="230">
+          <template #default="{ row }">
+            <div v-for="(diff, index) in diffItems(row)" :key="index" class="diff-line">
+              <span class="diff-label">{{ diff.label }}</span>
+              <span class="diff-before">{{ diff.before }}</span>
+              <span class="diff-arrow">→</span>
+              <span class="diff-after">{{ diff.after }}</span>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column label="状态" width="90">
           <template #default="{ row }">
             <el-tag :type="changeTag(row.status)" size="small">{{ row.statusText }}</el-tag>
@@ -643,6 +652,32 @@ async function submitChange() {
     submitting.value = false
   }
 }
+const changeFieldLabels = {
+  quantity: '数量',
+  unitPrice: '单价',
+  expectedDate: '交期',
+  supplierId: '供应商',
+  note: '说明',
+}
+function parseChange(json) {
+  try {
+    return JSON.parse(json || '{}')
+  } catch {
+    return {}
+  }
+}
+function diffItems(row) {
+  const before = parseChange(row.beforeData)
+  const after = parseChange(row.afterData)
+  return Object.keys(after)
+    .filter((key) => key !== 'itemId')
+    .map((key) => ({
+      label: changeFieldLabels[key] || key,
+      before: before[key] ?? '-',
+      after: after[key] ?? '-',
+    }))
+}
+
 async function auditChange(row, approved) {
   let remark = ''
   if (!approved) {
@@ -724,6 +759,27 @@ onMounted(async () => {
   margin: 18px 0 10px;
   font-weight: 600;
   color: var(--txt-primary);
+}
+.diff-line {
+  display: flex;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.diff-label {
+  color: var(--txt-secondary);
+  min-width: 40px;
+}
+.diff-before {
+  color: #f56c6c;
+  text-decoration: line-through;
+}
+.diff-arrow {
+  color: var(--txt-secondary);
+}
+.diff-after {
+  color: #67c23a;
+  font-weight: 600;
 }
 .total-line {
   margin-top: 12px;

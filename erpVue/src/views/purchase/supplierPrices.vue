@@ -113,8 +113,9 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="historyVisible" title="物料历史价格" width="820px" destroy-on-close>
+    <el-dialog v-model="historyVisible" title="物料历史价格" width="820px" destroy-on-close @closed="disposePriceChart">
       <p class="history-title">{{ historyTitle }}</p>
+      <div ref="priceChartRef" class="price-chart"></div>
       <el-table :data="historyList" border size="small">
         <el-table-column prop="supplierName" label="供应商" min-width="150" />
         <el-table-column label="价格" width="110" align="right">
@@ -131,7 +132,8 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import * as echarts from 'echarts'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import {
@@ -279,11 +281,51 @@ async function removeRow(row) {
 const historyVisible = ref(false)
 const historyList = ref([])
 const historyTitle = ref('')
+const priceChartRef = ref()
+let priceChart = null
 async function openHistory(row) {
   historyTitle.value = `${row.itemCode} - ${row.itemName} 的历史价格`
   historyList.value = await getPriceHistory(row.supplierId, row.itemId)
   historyVisible.value = true
+  await nextTick()
+  renderPriceChart()
 }
+function renderPriceChart() {
+  if (!priceChartRef.value) return
+  if (!priceChart) priceChart = echarts.init(priceChartRef.value)
+  const rows = [...(historyList.value || [])].sort((a, b) =>
+    String(a.effectiveDate || '').localeCompare(String(b.effectiveDate || '')))
+  priceChart.setOption({
+    tooltip: {
+      trigger: 'axis',
+      formatter: (params) => {
+        const index = params[0]?.dataIndex ?? 0
+        const row = rows[index] || {}
+        return `${row.effectiveDate}<br/>${row.supplierName || ''}：${money(row.price)} ${row.currency || ''}`
+      },
+    },
+    grid: { left: 60, right: 30, top: 30, bottom: 40 },
+    xAxis: { type: 'category', data: rows.map((item) => item.effectiveDate) },
+    yAxis: { type: 'value', name: '价格' },
+    series: [
+      {
+        name: '价格',
+        type: 'line',
+        smooth: true,
+        symbolSize: 6,
+        itemStyle: { color: '#6c5ce7' },
+        areaStyle: { opacity: 0.12 },
+        data: rows.map((item) => Number(item.price || 0)),
+      },
+    ],
+  })
+  priceChart.resize()
+}
+function disposePriceChart() {
+  priceChart?.dispose()
+  priceChart = null
+}
+onUnmounted(disposePriceChart)
 
 onMounted(async () => {
   const [suppliers, items] = await Promise.all([
@@ -329,6 +371,10 @@ onMounted(async () => {
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
+}
+.price-chart {
+  height: 220px;
+  margin-bottom: 12px;
 }
 .history-title {
   margin: 0 0 12px;
