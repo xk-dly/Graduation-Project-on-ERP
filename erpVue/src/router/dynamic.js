@@ -36,6 +36,14 @@ const componentMap = {
   '/production/completions': () => import('@/views/production/completions.vue'),
   '/production/equipment': () => import('@/views/production/equipment.vue'),
   '/production/statistics': () => import('@/views/production/statistics.vue'),
+  '/finance/receivables': () => import('@/views/finance/receivables.vue'),
+  '/finance/payables': () => import('@/views/finance/payables.vue'),
+  '/finance/payments': () => import('@/views/finance/payments.vue'),
+  '/finance/workOrderCosts': () => import('@/views/finance/workOrderCosts.vue'),
+  '/finance/salesOrderCosts': () => import('@/views/finance/salesOrderCosts.vue'),
+  '/finance/inventoryCost': () => import('@/views/finance/inventoryCost.vue'),
+  '/finance/transactions': () => import('@/views/finance/transactions.vue'),
+  '/finance/reports': () => import('@/views/finance/reports.vue'),
 }
 
 const ComingSoon = () => import('@/views/ComingSoon.vue')

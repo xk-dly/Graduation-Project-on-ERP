@@ -2,7 +2,7 @@
 
 基于 Spring Boot + MyBatis-Plus + MySQL + Vue 3 + Element Plus 的 ERP 系统，覆盖任务书要求的九大模块，并保留现有销售模块作为附加模块。
 
-> 当前阶段：**阶段 1-8 已完成**（数据库、系统管理、基础数据、员工与排班、采购管理、库存管理、生产管理）；阶段 8 生产管理等待验收，阶段 9-10 待开始。
+> 当前阶段：**阶段 1-9 已完成**（数据库、系统管理、基础数据、员工与排班、采购、库存、生产、成本财务）；阶段 9 成本与财务等待验收，阶段 10（销售适配 + 总验收）待开始。
 > 本文档按模块分节；未完成模块保留标题、内容留空。模块细节优化项统一记录在文末 [第 19 节](#19-模块细节优化与改进全部阶段完成后处理)。
 
 ---
@@ -55,6 +55,7 @@
 26_seed_purchase_permissions.sql
 27_seed_inventory_permissions.sql
 28_seed_production_permissions.sql
+29_seed_finance_permissions.sql
 ```
 
 > `23b_active_code_unique_remaining.sql` 只用于修复“执行 23 时在 BOM 外键处中断”的已有库；新库不需要执行。
@@ -274,7 +275,37 @@ npm run dev
 
 ## 12. 成本与财务管理（任务书模块 9）
 
-<!-- 待完成：材料成本、人工成本、制造费用、订单成本、库存价值、经营收支与报表。 -->
+- 应收管理：成本财务 → 应收管理（`/finance/receivables`）。
+  - 关联销售订单与客户，维护应收金额、到期日期、部门；
+  - 支持收款核销：收款金额不得超过应收余额，自动更新已收金额与状态（未收/部分收款/已收清/逾期）；
+  - 已有收款的应收账禁止修改/删除。
+- 应付管理：成本财务 → 应付管理（`/finance/payables`）。
+  - 关联采购订单与供应商，新增时自动带出供应商与订单金额、默认到期日 +30 天；
+  - 支持付款核销，规则与应收一致；
+  - 支持按采购订单生成应付（后端接口 `/api/finance/payables/from-purchase-order/{id}`）。
+- 收付款流水：成本财务 → 收付款（`/finance/payments`）。
+  - 展示收款/付款记录、方式、日期、操作员与外部流水号；
+  - 删除收付款会回滚应收/应付金额，并删除关联的自动收支记录。
+- 工单成本：成本财务 → 工单成本（`/finance/workOrderCosts`）。
+  - 材料成本 = 工单物料耗用（无耗用按已领）× 单位成本；
+  - 人工成本 = 报工人工成本合计；
+  - 制造费用 = 当月制造费用池 × 工单工时 / 当月总工时；
+  - 总成本、单位成本（总成本 / 完工数量）、完工数量；
+  - 支持单个工单重新核算与批量核算。
+- 销售订单成本：成本财务 → 订单成本（`/finance/salesOrderCosts`）。
+  - 维护收入、材料成本、人工成本、制造费用，自动计算总成本、毛利与毛利率；
+  - 销售订单收入可自动带出。
+- 库存价值：成本财务 → 库存价值（`/finance/inventoryCost`）。
+  - 按物料 + 仓库汇总库存数量，平均成本取物料成本价，计算库存总成本；
+  - 支持“重新核算”，列表显示合计金额。
+- 经营收支：成本财务 → 经营收支（`/finance/transactions`）。
+  - 收入/支出流水的手工登记与维护；
+  - 收付款自动生成的收支记录不可手工修改/删除（需在收付款流水中处理）。
+- 财务报表：成本财务 → 财务报表（`/finance/reports`）。
+  - 卡片：应收余额、应付余额、期间收入/支出/净额；
+  - 月度收入/支出/净额 ECharts 柱线图；
+  - 月度收支明细、类别收支明细（收入、支出、净额）。
+- 操作路径示例：成本财务 → 应收管理 → 新增应收（选销售订单/客户）→ 收款；成本财务 → 工单成本 → 批量核算；成本财务 → 财务报表 查看应收应付与经营收支。
 
 ---
 
@@ -305,7 +336,7 @@ npm run dev
 - [x] 阶段 6：采购（模块 6）
 - [x] 阶段 7：库存（模块 7）
 - [x] 阶段 8：生产（模块 8）
-- [ ] 阶段 9：成本与财务（模块 9）
+- [x] 阶段 9：成本与财务（模块 9）
 - [ ] 阶段 10：销售适配 + 总验收
 - [ ] 全部阶段完成后：逐模块处理 [第 19 节](#19-模块细节优化与改进全部阶段完成后处理) 的细节优化项
 
@@ -574,3 +605,35 @@ curl -s -X POST http://localhost:8084/api/auth/login \
 | GET | `/api/production/statistics/overview` | `production:statistics:list` | 工单总览 |
 | GET | `/api/production/statistics/progress` | `production:statistics:list` | 工单进度（v_work_order_progress） |
 | GET | `/api/production/statistics/daily` | `production:statistics:list` | 每日产量与人工成本（v_production_daily） |
+
+
+---
+
+## 23. 阶段 9 成本与财务 API（已实现）
+
+| 方法 | 路径 | 权限码 | 说明 |
+|------|------|--------|------|
+| GET | `/api/finance/receivables` | `finance:receivable:list` | 应收分页（keyword/status/customerId/日期） |
+| GET | `/api/finance/receivables/{id}` | `finance:receivable:list` | 应收详情 |
+| POST/PUT/DELETE | `/api/finance/receivables`、`/{id}` | `add/edit/delete` | 应收 CRUD（已有收款禁止改/删） |
+| GET | `/api/finance/payables` | `finance:payable:list` | 应付分页 |
+| GET | `/api/finance/payables/{id}` | `finance:payable:list` | 应付详情 |
+| POST/PUT/DELETE | `/api/finance/payables`、`/{id}` | `add/edit/delete` | 应付 CRUD |
+| POST | `/api/finance/payables/from-purchase-order/{id}` | `finance:payable:add` | 采购订单生成应付 |
+| GET | `/api/finance/payments` | `finance:payment:list` | 收付款分页（keyword/type/日期） |
+| POST | `/api/finance/payments` | `finance:payment:add` | 登记收款/付款并核销、生成收支 |
+| DELETE | `/api/finance/payments/{id}` | `finance:payment:delete` | 删除并回滚金额与关联收支 |
+| GET | `/api/finance/work-order-costs` | `finance:workOrderCost:list` | 工单成本分页 |
+| POST | `/api/finance/work-order-costs/generate/{workOrderId}` | `finance:workOrderCost:generate` | 核算单个工单成本 |
+| POST | `/api/finance/work-order-costs/generate-all` | `finance:workOrderCost:generate` | 批量核算工单成本 |
+| GET | `/api/finance/sales-order-costs` | `finance:salesOrderCost:list` | 订单成本分页 |
+| POST/PUT/DELETE | `/api/finance/sales-order-costs`、`/{id}` | `add/edit/delete` | 订单成本 CRUD |
+| GET | `/api/finance/inventory-costs` | `finance:inventoryCost:list` | 库存价值分页 |
+| POST | `/api/finance/inventory-costs/generate` | `finance:inventoryCost:generate` | 重新核算库存价值 |
+| GET | `/api/finance/transactions` | `finance:transaction:list` | 经营收支分页 |
+| POST/PUT/DELETE | `/api/finance/transactions`、`/{id}` | `add/edit/delete` | 手工收支 CRUD |
+| GET | `/api/finance/reports/overview` | `finance:report:list` | 应收应付余额与期间收支 |
+| GET | `/api/finance/reports/monthly` | `finance:report:list` | 月度收支汇总 |
+| GET | `/api/finance/reports/categories` | `finance:report:list` | 类别收支汇总 |
+| GET | `/api/finance/refs/sales-orders` | `finance:receivable:list` | 销售订单参照 |
+| GET | `/api/finance/refs/customers` | `finance:receivable:list` | 客户参照 |
