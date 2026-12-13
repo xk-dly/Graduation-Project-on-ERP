@@ -286,6 +286,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import {
@@ -309,6 +310,8 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const query = reactive({ keyword: '', productId: null, status: null, priority: null })
+const route = useRoute()
+if (route.query.status !== undefined) query.status = Number(route.query.status)
 
 const productOptions = ref([])
 const bomList = ref([])

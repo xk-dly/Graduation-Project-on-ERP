@@ -71,6 +71,7 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import { pageStock } from '@/api/inventory'
 import { pageWarehouses } from '@/api/masterdata'
@@ -81,6 +82,8 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const query = reactive({ keyword: '', warehouseId: null, alertOnly: false })
+const route = useRoute()
+query.alertOnly = route.query.alertOnly === 'true'
 const warehouseOptions = ref([])
 
 const qty = (value) => Number(value || 0).toFixed(4)
