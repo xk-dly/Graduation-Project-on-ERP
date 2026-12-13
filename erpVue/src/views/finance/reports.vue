@@ -6,16 +6,11 @@
         <p>应收应付余额、月度经营收支与类别汇总</p>
       </div>
       <div class="actions">
-        <el-date-picker
-          v-model="dateRange"
-          type="daterange"
-          value-format="YYYY-MM-DD"
-          start-placeholder="开始"
-          end-placeholder="结束"
-          style="width: 250px"
-        />
-        <el-button type="primary" :icon="Search" @click="load">查询</el-button>
-        <el-button :icon="Refresh" @click="reset">重置</el-button>
+        <el-radio-group v-model="rangeMode" @change="load">
+          <el-radio-button value="6m">近 6 月</el-radio-button>
+          <el-radio-button value="year">本年</el-radio-button>
+        </el-radio-group>
+        <el-button :icon="Refresh" @click="load">刷新</el-button>
       </div>
     </div>
 
@@ -92,7 +87,7 @@
 <script setup>
 import { nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import * as echarts from 'echarts'
-import { Search, Refresh } from '@element-plus/icons-vue'
+import { Refresh } from '@element-plus/icons-vue'
 import {
   getFinanceCategories,
   getFinanceMonthly,
@@ -110,19 +105,29 @@ const overview = reactive({
 })
 const monthly = ref([])
 const categories = ref([])
-const dateRange = ref(null)
+const rangeMode = ref('6m')
 const chartRef = ref()
 let chart = null
 
 const money = (value) => Number(value || 0).toFixed(2)
 
-function defaultRange() {
+function fmt(date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+function rangeDates() {
   const now = new Date()
-  return [`${now.getFullYear()}-01-01`, new Date().toISOString().slice(0, 10)]
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0)
+  if (rangeMode.value === 'year') {
+    return [`${now.getFullYear()}-01-01`, fmt(monthEnd)]
+  }
+  const start = new Date(now.getFullYear(), now.getMonth() - 5, 1)
+  return [fmt(start), fmt(monthEnd)]
 }
 
 async function load() {
-  const range = dateRange.value && dateRange.value.length === 2 ? dateRange.value : defaultRange()
+  const range = rangeDates()
   const params = { startDate: range[0], endDate: range[1] }
   const [ov, months, cats] = await Promise.all([
     getFinanceOverview(params),
@@ -135,27 +140,61 @@ async function load() {
   await nextTick()
   renderChart()
 }
-function reset() {
-  dateRange.value = defaultRange()
-  load()
-}
 function renderChart() {
   if (!chartRef.value) return
   if (!chart) chart = echarts.init(chartRef.value)
+  const months = monthly.value
+  const base = months.map((item) => Math.min(Number(item.income || 0), Number(item.expense || 0)))
+  const profit = months.map((item) => Math.max(Number(item.income || 0) - Number(item.expense || 0), 0))
+  const loss = months.map((item) => Math.max(Number(item.expense || 0) - Number(item.income || 0), 0))
+  const net = months.map((item) => Number(item.net || 0))
   chart.setOption({
-    tooltip: { trigger: 'axis' },
-    legend: { data: ['收入', '支出', '净额'] },
-    grid: { left: 60, right: 30, top: 40, bottom: 40 },
-    xAxis: { type: 'category', data: monthly.value.map((item) => item.period) },
+    tooltip: {
+      trigger: 'axis',
+      formatter: (params) => {
+        const index = params[0]?.dataIndex ?? 0
+        const item = months[index] || {}
+        return `${item.period}<br/>收入：${money(item.income)}<br/>支出：${money(item.expense)}<br/>净额：${money(item.net)}`
+      },
+    },
+    legend: { data: ['收支重叠', '盈利', '亏损'], top: 0 },
+    grid: { left: 60, right: 30, top: 45, bottom: 40 },
+    xAxis: { type: 'category', data: months.map((item) => item.period) },
     yAxis: { type: 'value' },
     series: [
-      { name: '收入', type: 'bar', data: monthly.value.map((item) => Number(item.income || 0)) },
-      { name: '支出', type: 'bar', data: monthly.value.map((item) => Number(item.expense || 0)) },
       {
-        name: '净额',
-        type: 'line',
-        smooth: true,
-        data: monthly.value.map((item) => Number(item.net || 0)),
+        name: '收支重叠',
+        type: 'bar',
+        stack: 'total',
+        barWidth: 28,
+        itemStyle: { color: '#409eff' },
+        data: base,
+      },
+      {
+        name: '盈利',
+        type: 'bar',
+        stack: 'total',
+        itemStyle: { color: '#67c23a' },
+        label: {
+          show: true,
+          position: 'top',
+          formatter: (params) => (net[params.dataIndex] > 0 ? `+${money(net[params.dataIndex])}` : ''),
+          color: '#67c23a',
+        },
+        data: profit,
+      },
+      {
+        name: '亏损',
+        type: 'bar',
+        stack: 'total',
+        itemStyle: { color: '#f56c6c' },
+        label: {
+          show: true,
+          position: 'top',
+          formatter: (params) => (net[params.dataIndex] < 0 ? `-${money(Math.abs(net[params.dataIndex]))}` : ''),
+          color: '#f56c6c',
+        },
+        data: loss,
       },
     ],
   })
@@ -166,7 +205,6 @@ function onResize() {
 }
 
 onMounted(async () => {
-  dateRange.value = defaultRange()
   await load()
   window.addEventListener('resize', onResize)
 })
@@ -201,7 +239,7 @@ onUnmounted(() => {
   display: flex;
   gap: 10px;
 }
-.kpi {
+.kpi :deep(.el-card__body) {
   display: flex;
   flex-direction: column;
   gap: 6px;
