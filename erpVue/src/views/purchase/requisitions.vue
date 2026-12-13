@@ -78,6 +78,15 @@
               审批
             </el-button>
             <el-button
+              v-if="row.status === 2"
+              v-permission="'purchase:order:add'"
+              link
+              type="primary"
+              @click="openConvert(row)"
+            >
+              转采购订单
+            </el-button>
+            <el-button
               v-if="row.status === 0 || row.status === 3 || row.status === 5"
               v-permission="'purchase:requisition:delete'"
               link
@@ -223,6 +232,14 @@
             <el-radio :value="false">拒绝</el-radio>
           </el-radio-group>
         </el-form-item>
+        <el-form-item v-if="auditForm.approved" label="转采购订单">
+          <el-checkbox v-model="auditForm.createOrder">通过后生成采购订单草稿</el-checkbox>
+        </el-form-item>
+        <el-form-item v-if="auditForm.approved && auditForm.createOrder" label="供应商">
+          <el-select v-model="auditForm.supplierId" filterable style="width: 100%">
+            <el-option v-for="item in supplierOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="审批意见">
           <el-input v-model="auditForm.remark" type="textarea" :rows="3" />
         </el-form-item>
@@ -232,15 +249,40 @@
         <el-button type="primary" :loading="submitting" @click="submitAudit">提交</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="convertVisible" title="转采购订单" width="520px" destroy-on-close>
+      <el-form ref="convertFormRef" :model="convertForm" :rules="convertRules" label-width="100px">
+        <el-form-item label="供应商" prop="supplierId">
+          <el-select v-model="convertForm.supplierId" filterable style="width: 100%">
+            <el-option v-for="item in supplierOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="下单日期">
+          <el-date-picker v-model="convertForm.orderDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="预计到货">
+          <el-date-picker v-model="convertForm.expectedDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="convertForm.remark" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="convertVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitConvert">生成订单</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import {
   auditRequisition,
+  convertRequisition,
   createRequisition,
   deleteRequisition,
   getRequisition,
@@ -248,7 +290,7 @@ import {
   submitRequisition,
   updateRequisition,
 } from '@/api/purchase'
-import { pageItems } from '@/api/masterdata'
+import { pageItems, pageSuppliers } from '@/api/masterdata'
 import { pageEmployees } from '@/api/hr'
 import { getDeptTree } from '@/api/system'
 
@@ -258,11 +300,14 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const query = reactive({ keyword: '', status: null, deptId: null })
+const route = useRoute()
+if (route.query.status !== undefined) query.status = Number(route.query.status)
 
 const itemOptions = ref([])
 const employeeOptions = ref([])
 const deptTree = ref([])
 const deptOptions = ref([])
+const supplierOptions = ref([])
 
 const statusOptions = [
   { value: 0, label: '草稿' },
@@ -430,19 +475,67 @@ async function openDetail(row) {
 
 const auditVisible = ref(false)
 const auditId = ref(null)
-const auditForm = reactive({ approved: true, remark: '' })
+const auditForm = reactive({ approved: true, remark: '', createOrder: false, supplierId: null })
 function openAudit(row) {
   auditId.value = row.id
   auditForm.approved = true
   auditForm.remark = ''
+  auditForm.createOrder = false
+  auditForm.supplierId = null
   auditVisible.value = true
 }
 async function submitAudit() {
+  if (auditForm.approved && auditForm.createOrder && !auditForm.supplierId) {
+    ElMessage.warning('请选择转采购订单的供应商')
+    return
+  }
   submitting.value = true
   try {
-    await auditRequisition(auditId.value, { approved: auditForm.approved, remark: auditForm.remark })
-    ElMessage.success('审批完成')
+    await auditRequisition(auditId.value, {
+      approved: auditForm.approved,
+      remark: auditForm.remark,
+      createOrder: auditForm.approved && auditForm.createOrder,
+      supplierId: auditForm.supplierId || undefined,
+    })
+    ElMessage.success(auditForm.approved && auditForm.createOrder
+      ? '审批通过，采购订单草稿已生成'
+      : '审批完成')
     auditVisible.value = false
+    load()
+  } finally {
+    submitting.value = false
+  }
+}
+
+const convertVisible = ref(false)
+const convertRow = ref({})
+const convertFormRef = ref()
+const convertForm = reactive({ supplierId: null, orderDate: null, expectedDate: null, remark: '' })
+const convertRules = {
+  supplierId: [{ required: true, message: '请选择供应商', trigger: 'change' }],
+}
+function openConvert(row) {
+  convertRow.value = row
+  Object.assign(convertForm, {
+    supplierId: null,
+    orderDate: new Date().toISOString().slice(0, 10),
+    expectedDate: null,
+    remark: '',
+  })
+  convertVisible.value = true
+}
+async function submitConvert() {
+  await convertFormRef.value.validate()
+  submitting.value = true
+  try {
+    const order = await convertRequisition(convertRow.value.id, {
+      supplierId: convertForm.supplierId,
+      orderDate: convertForm.orderDate || undefined,
+      expectedDate: convertForm.expectedDate || undefined,
+      remark: convertForm.remark || undefined,
+    })
+    ElMessage.success(`采购订单 ${order.orderNo} 已生成（草稿）`)
+    convertVisible.value = false
     load()
   } finally {
     submitting.value = false
@@ -458,10 +551,11 @@ function flattenDept(nodes, result = []) {
 }
 
 onMounted(async () => {
-  const [items, employees, depts] = await Promise.all([
+  const [items, employees, depts, suppliers] = await Promise.all([
     pageItems({ page: 1, pageSize: 1000 }),
     pageEmployees({ page: 1, pageSize: 1000 }),
     getDeptTree(),
+    pageSuppliers({ page: 1, pageSize: 500 }),
   ])
   itemOptions.value = (items.list || []).map((item) => ({
     value: item.id,
@@ -473,6 +567,10 @@ onMounted(async () => {
   }))
   deptTree.value = depts || []
   deptOptions.value = flattenDept(depts || [])
+  supplierOptions.value = (suppliers.list || []).map((item) => ({
+    value: item.id,
+    label: `${item.supplierCode} - ${item.supplierName}`,
+  }))
   load()
 })
 </script>

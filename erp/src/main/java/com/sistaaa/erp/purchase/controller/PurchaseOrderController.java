@@ -1,6 +1,7 @@
 package com.sistaaa.erp.purchase.controller;
 
 import com.sistaaa.erp.common.PageResult;
+import com.sistaaa.erp.finance.service.PayableService;
 import com.sistaaa.erp.purchase.dto.AuditDTO;
 import com.sistaaa.erp.purchase.dto.OrderChangeDTO;
 import com.sistaaa.erp.purchase.dto.OrderDTO;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -26,9 +28,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class PurchaseOrderController {
 
     private final PurchaseOrderService orderService;
+    private final PayableService payableService;
 
-    public PurchaseOrderController(PurchaseOrderService orderService) {
+    public PurchaseOrderController(PurchaseOrderService orderService,
+                                   PayableService payableService) {
         this.orderService = orderService;
+        this.payableService = payableService;
     }
 
     @GetMapping("/orders")
@@ -68,8 +73,13 @@ public class PurchaseOrderController {
     @PostMapping("/orders/{id}/confirm")
     @RequiresPermission("purchase:order:confirm")
     @OperationLog(module = "采购管理", action = "确认采购订单")
-    public Result<PurchaseOrderVO> confirm(@PathVariable Long id) {
-        return Result.success(orderService.confirmOrder(id));
+    public Result<PurchaseOrderVO> confirm(@PathVariable Long id,
+                                           @RequestParam(required = false) Boolean generatePayable) {
+        PurchaseOrderVO vo = orderService.confirmOrder(id);
+        if (Boolean.TRUE.equals(generatePayable)) {
+            payableService.createFromPurchaseOrderIfAbsent(id);
+        }
+        return Result.success(vo);
     }
 
     @PostMapping("/orders/{id}/cancel")

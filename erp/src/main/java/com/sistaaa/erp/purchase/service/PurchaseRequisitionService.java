@@ -4,8 +4,10 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.sistaaa.erp.common.PageResult;
 import com.sistaaa.erp.purchase.dto.AuditDTO;
 import com.sistaaa.erp.purchase.dto.PurchaseQueryDTO;
+import com.sistaaa.erp.purchase.dto.RequisitionConvertDTO;
 import com.sistaaa.erp.purchase.dto.RequisitionDTO;
 import com.sistaaa.erp.purchase.entity.PurchaseRequisition;
+import com.sistaaa.erp.purchase.vo.PurchaseOrderVO;
 import com.sistaaa.erp.purchase.vo.RequisitionVO;
 
 public interface PurchaseRequisitionService extends IService<PurchaseRequisition> {
@@ -23,4 +25,6 @@ public interface PurchaseRequisitionService extends IService<PurchaseRequisition
     RequisitionVO submitRequisition(Long id);
 
     RequisitionVO auditRequisition(Long id, AuditDTO dto);
+
+    PurchaseOrderVO convertToOrder(Long id, RequisitionConvertDTO dto);
 }

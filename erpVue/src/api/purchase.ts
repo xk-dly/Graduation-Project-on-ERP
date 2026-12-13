@@ -139,6 +139,7 @@ export interface GoodsReceiptVO {
   remark?: string
   createdAt?: string
   itemCount?: number
+  inboundGenerated?: boolean
   items?: ReceiptItemVO[]
 }
 
@@ -180,6 +181,9 @@ export function updateRequisition(id: number, data: any) {
 export function deleteRequisition(id: number) {
   return request.delete<void>(`/purchase/requisitions/${id}`)
 }
+export function convertRequisition(id: number, data: any) {
+  return request.post<PurchaseOrderVO>(`/purchase/requisitions/${id}/convert`, data)
+}
 export function submitRequisition(id: number) {
   return request.post<RequisitionVO>(`/purchase/requisitions/${id}/submit`)
 }
@@ -203,8 +207,10 @@ export function updateOrder(id: number, data: any) {
 export function deleteOrder(id: number) {
   return request.delete<void>(`/purchase/orders/${id}`)
 }
-export function confirmOrder(id: number) {
-  return request.post<PurchaseOrderVO>(`/purchase/orders/${id}/confirm`)
+export function confirmOrder(id: number, generatePayable = false) {
+  return request.post<PurchaseOrderVO>(`/purchase/orders/${id}/confirm`, null, {
+    params: { generatePayable },
+  })
 }
 export function cancelOrder(id: number) {
   return request.post<PurchaseOrderVO>(`/purchase/orders/${id}/cancel`)

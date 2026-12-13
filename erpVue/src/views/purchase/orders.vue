@@ -320,6 +320,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import {
@@ -345,6 +346,8 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const query = reactive({ keyword: '', status: null, supplierId: null })
+const route = useRoute()
+if (route.query.status !== undefined) query.status = Number(route.query.status)
 
 const itemOptions = ref([])
 const supplierOptions = ref([])
@@ -520,9 +523,24 @@ async function submit() {
   }
 }
 async function confirmRow(row) {
-  await ElMessageBox.confirm(`确定确认采购订单“${row.orderNo}”吗？确认后会记录历史价格。`, '提示', { type: 'warning' })
-  await confirmOrder(row.id)
-  ElMessage.success('采购订单已确认')
+  let generatePayable = false
+  try {
+    await ElMessageBox.confirm(
+      `确定确认采购订单“${row.orderNo}”吗？确认后会记录历史价格。`,
+      '确认采购订单',
+      {
+        confirmButtonText: '确认并生成应付',
+        cancelButtonText: '仅确认',
+        distinguishCancelAndClose: true,
+        type: 'warning',
+      },
+    )
+    generatePayable = true
+  } catch (action) {
+    if (action !== 'cancel') return
+  }
+  await confirmOrder(row.id, generatePayable)
+  ElMessage.success(generatePayable ? '采购订单已确认，应付账款已生成' : '采购订单已确认')
   load()
 }
 async function cancelRow(row) {

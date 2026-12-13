@@ -26,5 +26,6 @@ public class GoodsReceiptVO {
     private String remark;
     private LocalDateTime createdAt;
     private Integer itemCount;
+    private Boolean inboundGenerated;
     private List<GoodsReceiptItemVO> items;
 }

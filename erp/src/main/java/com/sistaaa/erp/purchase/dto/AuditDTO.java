@@ -9,4 +9,8 @@ public class AuditDTO {
     private Boolean approved;
 
     private String remark;
+
+    /** 采购申请审批通过时可直接转采购订单：供应商与是否转单标记。 */
+    private Long supplierId;
+    private Boolean createOrder;
 }

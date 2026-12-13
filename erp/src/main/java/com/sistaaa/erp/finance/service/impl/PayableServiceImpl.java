@@ -167,6 +167,17 @@ public class PayableServiceImpl extends ServiceImpl<PayableMapper, Payable>
 
     @Override
     @Transactional
+    public PayableVO createFromPurchaseOrderIfAbsent(Long purchaseOrderId) {
+        Payable existing = getOne(new QueryWrapper<Payable>()
+                .eq("purchase_order_id", purchaseOrderId).last("LIMIT 1"));
+        if (existing != null) {
+            return getPayable(existing.getId());
+        }
+        return createFromPurchaseOrder(purchaseOrderId);
+    }
+
+    @Override
+    @Transactional
     public PayableVO updatePayable(Long id, PayableDTO dto) {
         Payable row = getById(id);
         if (row == null) {

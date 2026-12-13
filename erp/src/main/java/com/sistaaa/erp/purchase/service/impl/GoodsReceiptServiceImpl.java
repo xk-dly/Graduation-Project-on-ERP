@@ -8,6 +8,8 @@ import com.sistaaa.erp.common.RecordIdGenerator;
 import com.sistaaa.erp.exception.ServiceException;
 import com.sistaaa.erp.hr.entity.Employee;
 import com.sistaaa.erp.hr.service.EmployeeService;
+import com.sistaaa.erp.inventory.entity.InboundOrder;
+import com.sistaaa.erp.inventory.mapper.InboundOrderMapper;
 import com.sistaaa.erp.masterdata.entity.Item;
 import com.sistaaa.erp.masterdata.entity.Supplier;
 import com.sistaaa.erp.masterdata.entity.Warehouse;
@@ -63,6 +65,7 @@ public class GoodsReceiptServiceImpl extends ServiceImpl<GoodsReceiptMapper, Goo
     private final WarehouseService warehouseService;
     private final EmployeeService employeeService;
     private final SysDeptService deptService;
+    private final InboundOrderMapper inboundOrderMapper;
 
     public GoodsReceiptServiceImpl(GoodsReceiptItemMapper itemMapper,
                                    PurchaseOrderMapper orderMapper,
@@ -72,7 +75,8 @@ public class GoodsReceiptServiceImpl extends ServiceImpl<GoodsReceiptMapper, Goo
                                    SupplierService supplierService,
                                    WarehouseService warehouseService,
                                    EmployeeService employeeService,
-                                   SysDeptService deptService) {
+                                   SysDeptService deptService,
+                                   InboundOrderMapper inboundOrderMapper) {
         this.itemMapper = itemMapper;
         this.orderMapper = orderMapper;
         this.poItemMapper = poItemMapper;
@@ -82,6 +86,7 @@ public class GoodsReceiptServiceImpl extends ServiceImpl<GoodsReceiptMapper, Goo
         this.warehouseService = warehouseService;
         this.employeeService = employeeService;
         this.deptService = deptService;
+        this.inboundOrderMapper = inboundOrderMapper;
     }
 
     @Override
@@ -453,6 +458,10 @@ public class GoodsReceiptServiceImpl extends ServiceImpl<GoodsReceiptMapper, Goo
         vo.setRemark(row.getRemark());
         vo.setCreatedAt(row.getCreatedAt());
         vo.setItemCount(items.size());
+        vo.setInboundGenerated(inboundOrderMapper.selectCount(new QueryWrapper<InboundOrder>()
+                .eq("source_order_id", row.getId())
+                .eq("inbound_type", 1)
+                .ne("status", 3)) > 0);
 
         List<GoodsReceiptItemVO> itemVOs = new ArrayList<>();
         for (GoodsReceiptItem item : items) {

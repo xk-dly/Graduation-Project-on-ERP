@@ -50,7 +50,7 @@
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">详情</el-button>
             <el-button
-              v-if="row.status === 2"
+              v-if="row.status === 2 && !row.inboundGenerated"
               v-permission="'inventory:inbound:add'"
               link
               type="success"
@@ -220,6 +220,7 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import {
@@ -243,6 +244,8 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const query = reactive({ keyword: '', status: null, warehouseId: null })
+const route = useRoute()
+if (route.query.status !== undefined) query.status = Number(route.query.status)
 
 const warehouseOptions = ref([])
 const employeeOptions = ref([])
@@ -431,13 +434,33 @@ async function submit() {
   }
 }
 async function completeRow(row) {
-  await ElMessageBox.confirm(
-    `确定完成验收“${row.receiptNo}”吗？完成后合格数量会累计到采购订单已收数量。`,
-    '提示',
-    { type: 'warning' },
-  )
+  let createInbound = false
+  try {
+    await ElMessageBox.confirm(
+      `确定完成验收“${row.receiptNo}”吗？可选择同时生成采购入库草稿。`,
+      '完成验收',
+      {
+        confirmButtonText: '完成并生成入库',
+        cancelButtonText: '仅完成',
+        distinguishCancelAndClose: true,
+        type: 'warning',
+      },
+    )
+    createInbound = true
+  } catch (action) {
+    if (action !== 'cancel') return
+  }
   await completeReceipt(row.id)
-  ElMessage.success('验收已完成')
+  if (createInbound) {
+    try {
+      const inbound = await createInboundFromReceipt(row.id)
+      ElMessage.success(`验收已完成；入库草稿 ${inbound.inboundNo} 已生成，请到库存管理完成入库`)
+    } catch (error) {
+      ElMessage.warning(`验收已完成，但入库草稿生成失败：${error?.message || '请稍后手动生成'}`)
+    }
+  } else {
+    ElMessage.success('验收已完成')
+  }
   load()
 }
 async function cancelRow(row) {

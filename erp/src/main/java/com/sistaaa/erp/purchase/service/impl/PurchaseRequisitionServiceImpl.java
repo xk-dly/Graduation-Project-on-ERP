@@ -12,7 +12,10 @@ import com.sistaaa.erp.masterdata.entity.Item;
 import com.sistaaa.erp.masterdata.service.CodingRuleService;
 import com.sistaaa.erp.masterdata.service.ItemService;
 import com.sistaaa.erp.purchase.dto.AuditDTO;
+import com.sistaaa.erp.purchase.dto.OrderDTO;
+import com.sistaaa.erp.purchase.dto.OrderItemDTO;
 import com.sistaaa.erp.purchase.dto.PurchaseQueryDTO;
+import com.sistaaa.erp.purchase.dto.RequisitionConvertDTO;
 import com.sistaaa.erp.purchase.dto.RequisitionDTO;
 import com.sistaaa.erp.purchase.dto.RequisitionItemDTO;
 import com.sistaaa.erp.purchase.entity.PurchaseOrder;
@@ -21,7 +24,9 @@ import com.sistaaa.erp.purchase.entity.PurchaseRequisitionItem;
 import com.sistaaa.erp.purchase.mapper.PurchaseOrderMapper;
 import com.sistaaa.erp.purchase.mapper.PurchaseRequisitionItemMapper;
 import com.sistaaa.erp.purchase.mapper.PurchaseRequisitionMapper;
+import com.sistaaa.erp.purchase.service.PurchaseOrderService;
 import com.sistaaa.erp.purchase.service.PurchaseRequisitionService;
+import com.sistaaa.erp.purchase.vo.PurchaseOrderVO;
 import com.sistaaa.erp.purchase.vo.RequisitionItemVO;
 import com.sistaaa.erp.purchase.vo.RequisitionVO;
 import com.sistaaa.erp.security.LoginUser;
@@ -61,6 +66,7 @@ public class PurchaseRequisitionServiceImpl
     private final EmployeeService employeeService;
     private final SysDeptService deptService;
     private final SysUserService userService;
+    private final PurchaseOrderService purchaseOrderService;
 
     public PurchaseRequisitionServiceImpl(PurchaseRequisitionItemMapper itemMapper,
                                           PurchaseOrderMapper orderMapper,
@@ -68,7 +74,8 @@ public class PurchaseRequisitionServiceImpl
                                           ItemService itemService,
                                           EmployeeService employeeService,
                                           SysDeptService deptService,
-                                          SysUserService userService) {
+                                          SysUserService userService,
+                                          PurchaseOrderService purchaseOrderService) {
         this.itemMapper = itemMapper;
         this.orderMapper = orderMapper;
         this.codingRuleService = codingRuleService;
@@ -76,6 +83,7 @@ public class PurchaseRequisitionServiceImpl
         this.employeeService = employeeService;
         this.deptService = deptService;
         this.userService = userService;
+        this.purchaseOrderService = purchaseOrderService;
     }
 
     @Override
@@ -210,7 +218,56 @@ public class PurchaseRequisitionServiceImpl
         requisition.setAuditedAt(LocalDateTime.now());
         requisition.setAuditRemark(dto.getRemark());
         updateById(requisition);
+        if (Boolean.TRUE.equals(dto.getApproved()) && Boolean.TRUE.equals(dto.getCreateOrder())) {
+            if (dto.getSupplierId() == null) {
+                throw new ServiceException("转采购订单时请选择供应商");
+            }
+            RequisitionConvertDTO convert = new RequisitionConvertDTO();
+            convert.setSupplierId(dto.getSupplierId());
+            convert.setRemark("审批通过并转采购订单");
+            convertToOrder(id, convert);
+        }
         return getRequisition(id);
+    }
+
+    @Override
+    @Transactional
+    public PurchaseOrderVO convertToOrder(Long id, RequisitionConvertDTO dto) {
+        PurchaseRequisition requisition = getById(id);
+        if (requisition == null) {
+            throw new ServiceException("采购申请不存在");
+        }
+        if (requisition.getStatus() != 2) {
+            throw new ServiceException("只有已审批的采购申请可以转采购订单");
+        }
+        long exists = orderMapper.selectCount(new QueryWrapper<PurchaseOrder>()
+                .eq("requisition_id", id));
+        if (exists > 0) {
+            throw new ServiceException("该采购申请已生成采购订单");
+        }
+        List<PurchaseRequisitionItem> rows = itemMapper.selectList(new QueryWrapper<PurchaseRequisitionItem>()
+                .eq("requisition_id", id).orderByAsc("id"));
+        if (rows.isEmpty()) {
+            throw new ServiceException("采购申请没有明细，无法转订单");
+        }
+        OrderDTO order = new OrderDTO();
+        order.setSupplierId(dto.getSupplierId());
+        order.setRequisitionId(id);
+        order.setOrderDate(dto.getOrderDate() == null ? LocalDate.now() : dto.getOrderDate());
+        order.setExpectedDate(dto.getExpectedDate());
+        order.setDeptId(requisition.getDeptId());
+        order.setRemark(StringUtils.hasText(dto.getRemark()) ? dto.getRemark()
+                : "由采购申请 " + requisition.getRequisitionNo() + " 生成");
+        List<OrderItemDTO> items = new ArrayList<>();
+        for (PurchaseRequisitionItem row : rows) {
+            OrderItemDTO item = new OrderItemDTO();
+            item.setItemId(row.getItemId());
+            item.setQuantity(row.getQuantity());
+            item.setUnitPrice(row.getEstimatedPrice() == null ? BigDecimal.ZERO : row.getEstimatedPrice());
+            items.add(item);
+        }
+        order.setItems(items);
+        return purchaseOrderService.createOrder(order);
     }
 
     private void apply(PurchaseRequisition requisition, RequisitionDTO dto, boolean create) {

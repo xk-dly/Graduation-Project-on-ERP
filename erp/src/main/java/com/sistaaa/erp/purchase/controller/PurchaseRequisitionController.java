@@ -3,8 +3,10 @@ package com.sistaaa.erp.purchase.controller;
 import com.sistaaa.erp.common.PageResult;
 import com.sistaaa.erp.purchase.dto.AuditDTO;
 import com.sistaaa.erp.purchase.dto.PurchaseQueryDTO;
+import com.sistaaa.erp.purchase.dto.RequisitionConvertDTO;
 import com.sistaaa.erp.purchase.dto.RequisitionDTO;
 import com.sistaaa.erp.purchase.service.PurchaseRequisitionService;
+import com.sistaaa.erp.purchase.vo.PurchaseOrderVO;
 import com.sistaaa.erp.purchase.vo.RequisitionVO;
 import com.sistaaa.erp.security.OperationLog;
 import com.sistaaa.erp.security.RequiresPermission;
@@ -68,6 +70,14 @@ public class PurchaseRequisitionController {
     @OperationLog(module = "采购管理", action = "提交采购申请")
     public Result<RequisitionVO> submit(@PathVariable Long id) {
         return Result.success(requisitionService.submitRequisition(id));
+    }
+
+    @PostMapping("/{id}/convert")
+    @RequiresPermission("purchase:order:add")
+    @OperationLog(module = "采购管理", action = "采购申请转采购订单")
+    public Result<PurchaseOrderVO> convert(@PathVariable Long id,
+                                           @Valid @RequestBody RequisitionConvertDTO dto) {
+        return Result.success(requisitionService.convertToOrder(id, dto));
     }
 
     @PostMapping("/{id}/audit")

@@ -17,6 +17,8 @@ public interface PayableService extends IService<Payable> {
 
     PayableVO createFromPurchaseOrder(Long purchaseOrderId);
 
+    PayableVO createFromPurchaseOrderIfAbsent(Long purchaseOrderId);
+
     PayableVO updatePayable(Long id, PayableDTO dto);
 
     void deletePayable(Long id);
