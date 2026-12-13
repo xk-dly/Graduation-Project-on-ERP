@@ -2,7 +2,7 @@
 
 基于 Spring Boot + MyBatis-Plus + MySQL + Vue 3 + Element Plus 的 ERP 系统，覆盖任务书要求的九大模块，并保留现有销售模块作为附加模块。
 
-> 当前阶段：**阶段 1-7 已完成**（数据库、系统管理、基础数据、员工与排班、采购管理、库存管理）；阶段 7 库存管理等待验收，阶段 8-10 待开始。
+> 当前阶段：**阶段 1-8 已完成**（数据库、系统管理、基础数据、员工与排班、采购管理、库存管理、生产管理）；阶段 8 生产管理等待验收，阶段 9-10 待开始。
 > 本文档按模块分节；未完成模块保留标题、内容留空。模块细节优化项统一记录在文末 [第 19 节](#19-模块细节优化与改进全部阶段完成后处理)。
 
 ---
@@ -54,6 +54,7 @@
 25_active_code_hr.sql
 26_seed_purchase_permissions.sql
 27_seed_inventory_permissions.sql
+28_seed_production_permissions.sql
 ```
 
 > `23b_active_code_unique_remaining.sql` 只用于修复“执行 23 时在 BOM 外键处中断”的已有库；新库不需要执行。
@@ -247,7 +248,27 @@ npm run dev
 
 ## 11. 生产管理（任务书模块 8）
 
-<!-- 待完成：生产工单、BOM 展开领料、报工、完工入库、生产统计。 -->
+- 生产工单：生产管理 → 生产工单（`/production/workOrders`）。
+  - 新增工单：选择产品、可选 BOM（不选自动取产品启用的 BOM）、计划产量、计划起止日期、优先级、生产部门、负责人；
+  - 保存后按 BOM 自动展开工单物料需求（按 BOM 产出比例与损耗率计算，单位成本取物料成本价/采购价）；
+  - 状态流转：待下达(0) → 下达 → 已下达(1) → 开始 → 生产中(2) → 完工入库后自动“已完工(3)”；可取消(4)；
+  - 工单详情展示物料需求、已领数量、可用库存、库存缺口与完工进度；
+  - “领料”按剩余未领数量生成生产领料出库草稿，并回写已领数量；
+  - 只有待下达的工单可编辑/删除，已下达或生产中可开始/领料，完工数量达到计划产量自动完工。
+- 生产报工：生产管理 → 生产报工（`/production/reports`）。
+  - 按工单、工序、员工、设备登记良品/废品数量与实际工时；
+  - 工时单价未填时自动取员工职位的基础工时单价，人工成本 = 工时 × 单价；
+  - 报工后工单自动进入“生产中”，实际开始日期自动写入。
+- 完工入库：生产管理 → 完工入库（`/production/completions`）。
+  - 选择已下达/生产中的工单，填写完工数量、合格数量、入库仓库/库位；
+  - 保存时自动创建并完成“生产完工入库”，增加库存并写库存流水；
+  - 自动回写工单完工数量与状态，完工数量达到计划产量时标记已完工并写实际结束日期；超量完工会被拒绝。
+- 设备管理：生产管理 → 设备管理（`/production/equipment`），设备编码、名称、型号、制造商、购买日期、存放位置、工作中心、状态（正常/维修中/报废）。
+- 生产统计：生产管理 → 生产统计（`/production/statistics`）。
+  - 工单总数、计划产量、完工数量、生产中/已完工数量；
+  - 每日产量趋势图（良品/废品柱状 + 工时折线）；
+  - 工单进度表、每日产量与人工成本明细。
+- 操作路径示例：生产管理 → 生产工单 → 新增生产工单 → 选择产品/BOM/产量 → 保存 → 下达 → 开始 → 报工 → 领料 → 完工入库 → 生产统计查看进度与产量。
 
 ---
 
@@ -283,7 +304,7 @@ npm run dev
 - [x] 阶段 5：员工与排班（模块 5）
 - [x] 阶段 6：采购（模块 6）
 - [x] 阶段 7：库存（模块 7）
-- [ ] 阶段 8：生产（模块 8）
+- [x] 阶段 8：生产（模块 8）
 - [ ] 阶段 9：成本与财务（模块 9）
 - [ ] 阶段 10：销售适配 + 总验收
 - [ ] 全部阶段完成后：逐模块处理 [第 19 节](#19-模块细节优化与改进全部阶段完成后处理) 的细节优化项
@@ -527,3 +548,29 @@ curl -s -X POST http://localhost:8084/api/auth/login \
 | POST | `/api/inventory/counts/{id}/start` | `inventory:count:edit` | 开始盘点 |
 | POST | `/api/inventory/counts/{id}/complete` | `inventory:count:complete` | 完成盘点（按差异调整库存 + 盘盈/盘亏流水） |
 | POST | `/api/inventory/counts/{id}/cancel` | `inventory:count:complete` | 取消盘点 |
+
+
+---
+
+## 22. 阶段 8 生产管理 API（已实现）
+
+| 方法 | 路径 | 权限码 | 说明 |
+|------|------|--------|------|
+| GET | `/api/production/work-orders` | `production:workOrder:list` | 工单分页（keyword/productId/status/priority/日期） |
+| GET | `/api/production/work-orders/{id}` | `production:workOrder:list` | 工单详情（含 BOM 展开物料需求与进度） |
+| POST/PUT/DELETE | `/api/production/work-orders`、`/{id}` | `add/edit/delete` | 工单 CRUD（仅待下达可改） |
+| POST | `/api/production/work-orders/{id}/release` | `production:workOrder:release` | 下达工单 |
+| POST | `/api/production/work-orders/{id}/start` | `production:workOrder:release` | 开始生产 |
+| POST | `/api/production/work-orders/{id}/cancel` | `production:workOrder:release` | 取消工单 |
+| POST | `/api/production/work-orders/{id}/issue?warehouseId=` | `production:workOrder:issue` | 按未领数量生成生产领料出库草稿 |
+| GET | `/api/production/reports` | `production:report:list` | 报工分页（keyword/workOrderId/employeeId/日期） |
+| GET | `/api/production/reports/{id}` | `production:report:list` | 报工详情 |
+| POST/PUT/DELETE | `/api/production/reports`、`/{id}` | `add/edit/delete` | 报工 CRUD（自动算人工成本） |
+| GET | `/api/production/completions` | `production:completion:list` | 完工入库分页 |
+| GET | `/api/production/completions/{id}` | `production:completion:list` | 完工入库详情 |
+| POST | `/api/production/completions` | `production:completion:add` | 完工入库（自动生成并完成生产入库） |
+| GET | `/api/production/equipment` | `production:equipment:list` | 设备分页（keyword/workCenterId/status） |
+| POST/PUT/DELETE | `/api/production/equipment`、`/{id}` | `add/edit/delete` | 设备 CRUD |
+| GET | `/api/production/statistics/overview` | `production:statistics:list` | 工单总览 |
+| GET | `/api/production/statistics/progress` | `production:statistics:list` | 工单进度（v_work_order_progress） |
+| GET | `/api/production/statistics/daily` | `production:statistics:list` | 每日产量与人工成本（v_production_daily） |

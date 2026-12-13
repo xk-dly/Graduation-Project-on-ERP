@@ -13,9 +13,10 @@
 - 阶段 4（基础数据：分类、物料、BOM、工序、工艺路线、工作中心、供应商、仓库、库位、编码规则、Excel 导入）已完成。
 - 阶段 5（员工与排班：职位、员工、班次、班组/成员、排班计划/明细、智能排班、考勤、工资）已完成并验收。
 - 阶段 6（采购管理：采购申请/审批、采购订单/变更、到货验收、历史价格）已完成并验收。
-- 阶段 7（库存管理：库存查询/预警、入库、出库、盘点、库存流水、采购验收生成入库单）已完成，**等待用户验收**。
+- 阶段 7（库存管理：库存查询/预警、入库、出库、盘点、库存流水、采购验收生成入库单）已完成并验收。
+- 阶段 8（生产管理：工单/BOM 展开领料、报工、完工入库、设备、生产统计）已完成，**等待用户验收**。
 - 用户约定：筛选功能暂不处理，全部阶段完成后再统一优化（见 README 第 19 节）。
-- 阶段 8 计划：生产管理（工单、BOM 展开领料、报工、完工入库、生产统计）。
+- 阶段 9 计划：成本与财务（应收/应付/收付款、工单成本、订单成本、库存价值、经营收支与报表）。
 
 ---
 
@@ -87,7 +88,7 @@ npm run dev -- --port 5174 --strictPort
   - `00_database.sql` ~ `11_constraints.sql`
   - `20_seed_system.sql`、`21_seed_demo.sql`
   - `22_seed_masterdata_permissions.sql`、`23_active_code_unique.sql`
-  - `24_seed_hr_permissions.sql`、`25_active_code_hr.sql`、`26_seed_purchase_permissions.sql`、`27_seed_inventory_permissions.sql`
+  - `24_seed_hr_permissions.sql`、`25_active_code_hr.sql`、`26_seed_purchase_permissions.sql`、`27_seed_inventory_permissions.sql`、`28_seed_production_permissions.sql`
   - `23b_active_code_unique_remaining.sql` 只用于修复“执行 23 时在 BOM 外键处中断”的已有库，新库不需要。
   - `99_drop_all.sql`
 - 种子数据：9 部门、7 用户、5 角色、**123 权限**、10 员工、10 职位、10 物料、4 BOM、5 工序、10 工艺路线、3 工作中心、3 供应商、3 仓库、5 库位、4 编码规则、3 班次、3 班组、5 班组成员、1 排班计划/3 明细、3 考勤、3 工资。
@@ -99,7 +100,7 @@ npm run dev -- --port 5174 --strictPort
 - 系统：11 张（user/role/permission/dept/token/log 等）。
 - 基础数据：11 张（分类/编码规则/物料/BOM/工序/路线/工作中心/供应商/仓库/库位）。
 - HR：9 张（职位/员工/班次/班组/成员/排班计划/明细/考勤/工资）。
-- 采购（阶段 6）、库存（阶段 7）已实现；生产/财务表已建，但代码未实现（阶段 8-9）。
+- 采购（阶段 6）、库存（阶段 7）、生产（阶段 8）已实现；财务表已建，但代码未实现（阶段 9）。
 
 ---
 
@@ -116,6 +117,7 @@ npm run dev -- --port 5174 --strictPort
 - `com.sistaaa.erp.hr`：员工与排班（7 个 Controller）。
 - `com.sistaaa.erp.purchase`：采购管理（4 个 Controller，申请/订单/变更/验收/历史价格）。
 - `com.sistaaa.erp.inventory`：库存管理（5 个 Controller，库存/流水/入库/出库/盘点）。
+- `com.sistaaa.erp.production`：生产管理（5 个 Controller，工单/报工/完工/设备/统计）。
 - 旧的 `com.sistaaa.erp.controller/service/mapper/entity` 仍保留但属于旧版，未适配 `erp_v2`，不要使用。
 
 ### 已实现能力
@@ -165,6 +167,7 @@ npm run dev -- --port 5174 --strictPort
   - `1f9a044` 员工与排班
   - `362b76a` 阶段 6 采购管理
   - `1ec3d02` 阶段 7 库存管理
+  - （待提交）阶段 8 生产管理
 
 ---
 
@@ -176,41 +179,40 @@ npm run dev -- --port 5174 --strictPort
 
 ---
 
-## 9. 下一步：阶段 8 生产管理（等用户验收阶段 7 后开始）
+## 9. 下一步：阶段 9 成本与财务（等用户验收阶段 8 后开始）
 
 ### 任务书要求
 
-1. 生产工单：工单创建、下达、状态跟踪。
-2. BOM 展开领料：按 BOM 计算物料需求，生成领料/出库建议。
-3. 报工：工序报工、工时与数量登记。
-4. 完工入库：完工数量入库，联动库存。
-5. 生产统计：工单进度、日产量、人员/设备产出。
+1. 材料/人工/制造费用归集。
+2. 工单成本、销售订单成本。
+3. 库存价值。
+4. 应收、应付、收付款。
+5. 经营收支与财务报表。
 
 ### 已有表
 
-- `work_orders`、`work_order_materials`
-- `production_reports`、`production_completions`
-- `production_equipment`
-- 视图：`v_work_order_progress`、`v_production_daily`
-- 关联：BOM/工艺路线/工作中心/员工/库存（阶段 4、5、7 已完成）
+- `cost_rates`（费率）、`manufacturing_overheads`（制造费用）
+- `inventory_cost`（库存价值）、`work_order_costs`、`sales_order_costs`
+- `receivables`、`payables`、`payment_records`
+- `financial_transactions`
+- 视图：`v_financial_summary`
+- 关联：采购/库存/生产数据（阶段 6-8 已完成）
 
 ### 计划
 
-- 后端新增 `com.sistaaa.erp.production` 包：Entity/Mapper/Service/Impl/Controller/DTO/VO。
+- 后端新增 `com.sistaaa.erp.finance` 包：Entity/Mapper/Service/Impl/Controller/DTO/VO。
 - 核心逻辑：
-  - 工单创建：选择产品、BOM、数量、计划起止日期；按 BOM 展开生成 `work_order_materials` 需求；
-  - 下达工单：状态流转；按 BOM 需求与现有库存给出领料建议（可生成出库单，阶段 7 已具备）；
-  - 报工：按工序登记合格/不合格数量、工时，累计工单进度；
-  - 完工入库：按完工数量生成入库单（生产完工入库），联动库存；
-  - 统计：工单进度、日产量视图。
-- 前端新增 `/production/workOrders`、`/production/reports`、`/production/completions`、`/production/equipment`、`/production/statistics` 页面与 `api/production.ts`。
-- 权限：菜单 601-605 已存在；新增按钮权限（migration 28）并分配给 role 1/2。
+  - 工单成本：材料成本（领料/耗用）+ 人工成本（报工）+ 制造费用分摊，生成 `work_order_costs`；
+  - 库存价值：按库存数量 × 成本价生成 `inventory_cost`；
+  - 应收/应付：手工或由采购/销售单据生成，收付款核销；
+  - 经营收支：手工登记与汇总，财务报表按 `v_financial_summary` 输出月度收支。
+- 前端新增 `/finance/receivables`、`/finance/payables`、`/finance/payments`、`/finance/workOrderCosts`、`/finance/salesOrderCosts`、`/finance/inventoryCost`、`/finance/transactions`、`/finance/reports` 页面与 `api/finance.ts`。
+- 权限：菜单 701-708 已存在；新增按钮权限（migration 29）并分配给 role 1/2。
 - 完成后更新 README/NOTES、commit+push，停下等用户验收。
 
 ### 后续阶段
 
-- 阶段 9 成本财务：材料/人工/制造费用/订单成本/库存价值/收支报表。
-- 阶段 10 销售适配 + 总验收。
+- 阶段 10 销售适配 + 总验收（README 补全、全系统回归）。
 
 ---
 
@@ -218,7 +220,7 @@ npm run dev -- --port 5174 --strictPort
 
 1. 读本文件 + `NOTES.md`（最新进度）+ `README.md`（模块/API）+ `PLAN.md`。
 2. `git status` / `git log` 确认分支和最新提交。
-3. 确认用户是否已验收阶段 7；未确认不要开始阶段 8。
+3. 确认用户是否已验收阶段 8；未确认不要开始阶段 9。
 4. 若后端/前端进程已停止，按第 3 节命令重启（JDK 17）。
-5. 开始阶段 8 前，先更新 `NOTES.md` 记录阶段 7 验收结论。
+5. 开始阶段 9 前，先更新 `NOTES.md` 记录阶段 8 验收结论。
 6. 不要提交 `application.yaml`；不要把数据库口令写进仓库。
