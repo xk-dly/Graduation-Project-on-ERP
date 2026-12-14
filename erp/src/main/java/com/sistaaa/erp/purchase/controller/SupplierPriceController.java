@@ -4,6 +4,7 @@ import com.sistaaa.erp.common.PageResult;
 import com.sistaaa.erp.purchase.dto.PurchaseQueryDTO;
 import com.sistaaa.erp.purchase.dto.SupplierPriceDTO;
 import com.sistaaa.erp.purchase.service.SupplierPriceService;
+import com.sistaaa.erp.purchase.vo.SupplierCompareVO;
 import com.sistaaa.erp.purchase.vo.SupplierPriceVO;
 import com.sistaaa.erp.security.OperationLog;
 import com.sistaaa.erp.security.RequiresPermission;
@@ -42,6 +43,12 @@ public class SupplierPriceController {
     public Result<List<SupplierPriceVO>> history(@RequestParam Long supplierId,
                                                  @RequestParam Long itemId) {
         return Result.success(priceService.history(supplierId, itemId));
+    }
+
+    @GetMapping("/compare")
+    @RequiresPermission("purchase:price:list")
+    public Result<List<SupplierCompareVO>> compare(@RequestParam Long itemId) {
+        return Result.success(priceService.compare(itemId));
     }
 
     @PostMapping

@@ -17,6 +17,7 @@ import com.sistaaa.erp.purchase.entity.SupplierPrice;
 import com.sistaaa.erp.purchase.mapper.PurchaseOrderMapper;
 import com.sistaaa.erp.purchase.mapper.SupplierPriceMapper;
 import com.sistaaa.erp.purchase.service.SupplierPriceService;
+import com.sistaaa.erp.purchase.vo.SupplierCompareVO;
 import com.sistaaa.erp.purchase.vo.SupplierPriceVO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,8 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -82,6 +85,38 @@ public class SupplierPriceServiceImpl extends ServiceImpl<SupplierPriceMapper, S
                 .orderByDesc("effective_date")
                 .orderByDesc("id"));
         return toVOList(rows);
+    }
+
+    @Override
+    public List<SupplierCompareVO> compare(Long itemId) {
+        if (itemId == null) {
+            throw new ServiceException("请选择物料");
+        }
+        List<SupplierPrice> rows = list(new QueryWrapper<SupplierPrice>()
+                .eq("item_id", itemId)
+                .orderByDesc("effective_date").orderByDesc("id"));
+        Map<Long, SupplierPrice> latest = new java.util.LinkedHashMap<>();
+        for (SupplierPrice row : rows) {
+            latest.putIfAbsent(row.getSupplierId(), row);
+        }
+        List<SupplierCompareVO> result = new ArrayList<>();
+        for (SupplierPrice row : latest.values()) {
+            SupplierCompareVO vo = new SupplierCompareVO();
+            vo.setSupplierId(row.getSupplierId());
+            Supplier supplier = supplierService.getById(row.getSupplierId());
+            vo.setSupplierName(supplier == null ? null : supplier.getSupplierName());
+            vo.setPrice(row.getPrice());
+            vo.setCurrency(row.getCurrency());
+            vo.setEffectiveDate(row.getEffectiveDate());
+            vo.setLowest(false);
+            result.add(vo);
+        }
+        result.sort(Comparator.comparing(SupplierCompareVO::getPrice,
+                Comparator.nullsLast(Comparator.naturalOrder())));
+        if (!result.isEmpty()) {
+            result.get(0).setLowest(true);
+        }
+        return result;
     }
 
     @Override

@@ -58,6 +58,7 @@
         <el-table-column label="操作" width="190" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openHistory(row)">历史</el-button>
+            <el-button link type="primary" @click="openCompare(row)">比价</el-button>
             <el-button v-permission="'purchase:price:edit'" link type="primary" @click="openEdit(row)">编辑</el-button>
             <el-button v-permission="'purchase:price:delete'" link type="danger" @click="removeRow(row)">删除</el-button>
           </template>
@@ -128,6 +129,22 @@
         <el-table-column prop="orderNo" label="来源订单" min-width="140" />
       </el-table>
     </el-dialog>
+
+    <el-dialog v-model="compareVisible" title="供应商比价" width="620px" destroy-on-close>
+      <p class="history-title">{{ compareTitle }}</p>
+      <el-table :data="compareList" border size="small" empty-text="暂无价格数据">
+        <el-table-column prop="supplierName" label="供应商" min-width="180" />
+        <el-table-column label="最新价格" width="120" align="right">
+          <template #default="{ row }">{{ money(row.price) }} {{ row.currency || '' }}</template>
+        </el-table-column>
+        <el-table-column prop="effectiveDate" label="生效日期" width="120" />
+        <el-table-column label="对比" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.lowest" type="success" size="small">最低价</el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-dialog>
   </div>
 </template>
 
@@ -137,6 +154,7 @@ import * as echarts from 'echarts'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import {
+  compareSupplierPrices,
   createSupplierPrice,
   deleteSupplierPrice,
   getPriceHistory,
@@ -276,6 +294,15 @@ async function removeRow(row) {
   await deleteSupplierPrice(row.id)
   ElMessage.success('已删除')
   load()
+}
+
+const compareVisible = ref(false)
+const compareList = ref([])
+const compareTitle = ref('')
+async function openCompare(row) {
+  compareTitle.value = `${row.itemCode} - ${row.itemName} 供应商比价（取各供应商最新价格）`
+  compareList.value = await compareSupplierPrices(row.itemId)
+  compareVisible.value = true
 }
 
 const historyVisible = ref(false)

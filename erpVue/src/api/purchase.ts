@@ -266,3 +266,8 @@ export function updateSupplierPrice(id: number, data: any) {
 export function deleteSupplierPrice(id: number) {
   return request.delete<void>(`/purchase/supplier-prices/${id}`)
 }
+
+
+export function compareSupplierPrices(itemId: number) {
+  return request.get<any[]>('/purchase/supplier-prices/compare', { params: { itemId } })
+}
