@@ -137,6 +137,17 @@ public class BomServiceImpl extends ServiceImpl<MasterBomMapper, Bom> implements
         removeById(id);
     }
 
+    @Override
+    @Transactional
+    public void batchDelete(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new ServiceException("请选择要删除的 BOM");
+        }
+        for (Long id : ids) {
+            deleteBom(id);
+        }
+    }
+
     private void checkBomVersion(Long id, BomDTO dto) {
         QueryWrapper<Bom> wrapper = new QueryWrapper<Bom>()
                 .eq("parent_item_id", dto.getParentItemId())

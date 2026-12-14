@@ -5,9 +5,21 @@
         <h2>BOM 管理</h2>
         <p>BOM 主表 + 明细分离，维护父件、版本、子件用量与工序</p>
       </div>
-      <el-button v-permission="'masterdata:bom:add'" type="primary" :icon="Plus" @click="openCreate">
-        新增 BOM
-      </el-button>
+      <div class="page-actions">
+        <el-button :icon="Search" @click="openCompare">版本对比</el-button>
+        <el-button
+          v-permission="'masterdata:bom:delete'"
+          type="danger"
+          plain
+          :disabled="!selectedIds.length"
+          @click="batchDelete"
+        >
+          批量删除
+        </el-button>
+        <el-button v-permission="'masterdata:bom:add'" type="primary" :icon="Plus" @click="openCreate">
+          新增 BOM
+        </el-button>
+      </div>
     </div>
 
     <el-card shadow="never" class="filter-card">
@@ -39,7 +51,8 @@
     </el-card>
 
     <el-card shadow="never">
-      <el-table v-loading="loading" :data="list" stripe row-key="id">
+      <el-table v-loading="loading" :data="list" stripe row-key="id" @selection-change="onSelectionChange">
+        <el-table-column type="selection" width="48" />
         <el-table-column prop="bomCode" label="BOM 编码" min-width="150" />
         <el-table-column prop="parentItemCode" label="父件编码" min-width="140" />
         <el-table-column prop="parentItemName" label="父件名称" min-width="160" />
@@ -219,14 +232,54 @@
         <el-button type="primary" :loading="submitting" @click="submit">保存</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="compareVisible" title="BOM 版本对比" width="900px" destroy-on-close>
+      <div class="compare-bar">
+        <el-select v-model="compareA" filterable placeholder="选择版本 A" style="width: 260px">
+          <el-option v-for="item in bomOptions" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+        <span>对比</span>
+        <el-select v-model="compareB" filterable placeholder="选择版本 B" style="width: 260px">
+          <el-option v-for="item in bomOptions" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+        <el-button type="primary" :disabled="!compareA || !compareB" @click="runCompare">对比</el-button>
+      </div>
+      <el-table v-if="compareRows.length" :data="compareRows" border size="small">
+        <el-table-column prop="itemLabel" label="子件物料" min-width="200" />
+        <el-table-column label="版本 A 用量" width="130" align="right">
+          <template #default="{ row }">
+            <span :class="row.changed ? 'diff-old' : ''">{{ row.aQty ?? '-' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="版本 B 用量" width="130" align="right">
+          <template #default="{ row }">
+            <span :class="row.changed ? 'diff-new' : ''">{{ row.bQty ?? '-' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="A 损耗率%" width="110" align="right">
+          <template #default="{ row }">{{ row.aLoss ?? '-' }}</template>
+        </el-table-column>
+        <el-table-column label="B 损耗率%" width="110" align="right">
+          <template #default="{ row }">{{ row.bLoss ?? '-' }}</template>
+        </el-table-column>
+        <el-table-column label="差异" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.changed" type="warning" size="small">有差异</el-tag>
+            <el-tag v-else type="info" size="small">一致</el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-empty v-else description="请选择两个版本并点击对比" :image-size="60" />
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import {
+  batchDeleteBoms,
   createBom,
   deleteBom,
   getBom,
@@ -237,6 +290,62 @@ import {
 } from '@/api/masterdata'
 
 const loading = ref(false)
+const selectedIds = ref([])
+const bomList = ref([])
+const compareVisible = ref(false)
+const compareA = ref(null)
+const compareB = ref(null)
+const compareRows = ref([])
+const bomOptions = computed(() =>
+  bomList.value.map((item) => ({
+    value: item.id,
+    label: `${item.bomCode}（${item.parentItemName || ''} / ${item.version}）`,
+  })),
+)
+function onSelectionChange(rows) {
+  selectedIds.value = rows.map((row) => row.id)
+}
+async function batchDelete() {
+  if (!selectedIds.value.length) return
+  await ElMessageBox.confirm(`确定批量删除选中的 ${selectedIds.value.length} 个 BOM 吗？`, '提示', { type: 'warning' })
+  await batchDeleteBoms(selectedIds.value)
+  ElMessage.success('批量删除成功')
+  loadBoms()
+}
+async function loadBomOptions() {
+  const data = await pageBoms({ page: 1, pageSize: 1000 })
+  bomList.value = data.list || []
+}
+function openCompare() {
+  compareRows.value = []
+  compareVisible.value = true
+  loadBomOptions()
+}
+async function runCompare() {
+  if (!compareA.value || !compareB.value) return
+  const [a, b] = await Promise.all([getBom(compareA.value), getBom(compareB.value)])
+  const mapA = new Map((a.items || []).map((item) => [item.childItemId, item]))
+  const mapB = new Map((b.items || []).map((item) => [item.childItemId, item]))
+  const ids = new Set([...mapA.keys(), ...mapB.keys()])
+  const rows = []
+  for (const id of ids) {
+    const left = mapA.get(id)
+    const right = mapB.get(id)
+    const aQty = left ? Number(left.quantity) : null
+    const bQty = right ? Number(right.quantity) : null
+    const aLoss = left ? Number(left.lossRate || 0) : null
+    const bLoss = right ? Number(right.lossRate || 0) : null
+    rows.push({
+      itemLabel: `${left?.childItemCode || right?.childItemCode || ''} - ${left?.childItemName || right?.childItemName || ''}`,
+      aQty,
+      bQty,
+      aLoss,
+      bLoss,
+      changed: aQty !== bQty || aLoss !== bLoss,
+    })
+  }
+  compareRows.value = rows.sort((x, y) => x.itemLabel.localeCompare(y.itemLabel))
+}
 const list = ref([])
 const total = ref(0)
 const page = ref(1)
@@ -490,6 +599,24 @@ onMounted(async () => {
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
+}
+.page-actions {
+  display: flex;
+  gap: 10px;
+}
+.compare-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.diff-old {
+  color: #f56c6c;
+  text-decoration: line-through;
+}
+.diff-new {
+  color: #67c23a;
+  font-weight: 600;
 }
 .detail-head {
   display: flex;

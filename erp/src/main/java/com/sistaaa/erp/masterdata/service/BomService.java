@@ -7,6 +7,8 @@ import com.sistaaa.erp.masterdata.dto.PageQueryDTO;
 import com.sistaaa.erp.masterdata.entity.Bom;
 import com.sistaaa.erp.masterdata.vo.BomVO;
 
+import java.util.List;
+
 public interface BomService extends IService<Bom> {
 
     PageResult<BomVO> pageBoms(PageQueryDTO query);
@@ -18,4 +20,6 @@ public interface BomService extends IService<Bom> {
     BomVO updateBom(Long id, BomDTO dto);
 
     void deleteBom(Long id);
+
+    void batchDelete(List<Long> ids);
 }

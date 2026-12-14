@@ -355,3 +355,14 @@ export function updateLocation(id: number, data: any) {
 export function deleteLocation(id: number) {
   return request.delete<void>(`/masterdata/warehouse-locations/${id}`)
 }
+
+
+export function batchDeleteItems(ids: number[]) {
+  return request.post<void>('/masterdata/items/batch-delete', { ids })
+}
+export function batchStatusItems(ids: number[], status: number) {
+  return request.post<void>('/masterdata/items/batch-status', { ids, status })
+}
+export function batchDeleteBoms(ids: number[]) {
+  return request.post<void>('/masterdata/boms/batch-delete', { ids })
+}

@@ -7,6 +7,29 @@
       </div>
       <div class="page-actions">
         <el-button
+          v-permission="'masterdata:item:edit'"
+          :disabled="!selectedIds.length"
+          @click="batchStatus(1)"
+        >
+          批量启用
+        </el-button>
+        <el-button
+          v-permission="'masterdata:item:edit'"
+          :disabled="!selectedIds.length"
+          @click="batchStatus(0)"
+        >
+          批量停用
+        </el-button>
+        <el-button
+          v-permission="'masterdata:item:delete'"
+          type="danger"
+          plain
+          :disabled="!selectedIds.length"
+          @click="batchDelete"
+        >
+          批量删除
+        </el-button>
+        <el-button
           v-permission="'masterdata:item:import'"
           :icon="Upload"
           @click="importVisible = true"
@@ -70,7 +93,8 @@
     </el-card>
 
     <el-card shadow="never">
-      <el-table v-loading="loading" :data="list" stripe row-key="id">
+      <el-table v-loading="loading" :data="list" stripe row-key="id" @selection-change="onSelectionChange">
+        <el-table-column type="selection" width="48" />
         <el-table-column prop="itemCode" label="物料编码" min-width="140" />
         <el-table-column prop="itemName" label="物料名称" min-width="160" />
         <el-table-column prop="categoryName" label="分类" min-width="120" />
@@ -249,6 +273,8 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh, Upload, Download } from '@element-plus/icons-vue'
 import {
+  batchDeleteItems,
+  batchStatusItems,
   createItem,
   deleteItem,
   downloadItemTemplate,
@@ -259,6 +285,23 @@ import {
 } from '@/api/masterdata'
 
 const loading = ref(false)
+const selectedIds = ref([])
+function onSelectionChange(rows) {
+  selectedIds.value = rows.map((row) => row.id)
+}
+async function batchStatus(status) {
+  if (!selectedIds.value.length) return
+  await batchStatusItems(selectedIds.value, status)
+  ElMessage.success(status === 1 ? '已批量启用' : '已批量停用')
+  loadItems()
+}
+async function batchDelete() {
+  if (!selectedIds.value.length) return
+  await ElMessageBox.confirm(`确定批量删除选中的 ${selectedIds.value.length} 个物料吗？已引用物料会删除失败。`, '提示', { type: 'warning' })
+  await batchDeleteItems(selectedIds.value)
+  ElMessage.success('批量删除成功')
+  loadItems()
+}
 const list = ref([])
 const total = ref(0)
 const page = ref(1)

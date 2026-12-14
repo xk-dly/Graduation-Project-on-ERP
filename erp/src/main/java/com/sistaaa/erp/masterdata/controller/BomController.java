@@ -1,6 +1,7 @@
 package com.sistaaa.erp.masterdata.controller;
 
 import com.sistaaa.erp.common.PageResult;
+import com.sistaaa.erp.masterdata.dto.BatchIdsDTO;
 import com.sistaaa.erp.masterdata.dto.BomDTO;
 import com.sistaaa.erp.masterdata.dto.PageQueryDTO;
 import com.sistaaa.erp.masterdata.service.BomService;
@@ -52,6 +53,14 @@ public class BomController {
     @OperationLog(module = "基础数据", action = "编辑 BOM")
     public Result<BomVO> update(@PathVariable Long id, @Valid @RequestBody BomDTO dto) {
         return Result.success(bomService.updateBom(id, dto));
+    }
+
+    @PostMapping("/batch-delete")
+    @RequiresPermission("masterdata:bom:delete")
+    @OperationLog(module = "基础数据", action = "批量删除 BOM")
+    public Result<Void> batchDelete(@Valid @RequestBody BatchIdsDTO dto) {
+        bomService.batchDelete(dto.getIds());
+        return Result.success();
     }
 
     @DeleteMapping("/{id}")

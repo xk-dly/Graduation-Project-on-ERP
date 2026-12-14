@@ -8,6 +8,8 @@ import com.sistaaa.erp.masterdata.entity.Item;
 import com.sistaaa.erp.masterdata.vo.ImportResultVO;
 import com.sistaaa.erp.masterdata.vo.ItemVO;
 import jakarta.servlet.http.HttpServletResponse;
+
+import java.util.List;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -23,6 +25,10 @@ public interface ItemService extends IService<Item> {
     ItemVO updateItem(Long id, ItemDTO dto);
 
     void deleteItem(Long id);
+
+    void batchDelete(List<Long> ids);
+
+    void batchStatus(List<Long> ids, Integer status);
 
     void downloadTemplate(HttpServletResponse response) throws IOException;
 

@@ -169,6 +169,34 @@ public class ItemServiceImpl extends ServiceImpl<ItemMapper, Item> implements It
     }
 
     @Override
+    @Transactional
+    public void batchDelete(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new ServiceException("请选择要删除的物料");
+        }
+        for (Long id : ids) {
+            deleteItem(id);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void batchStatus(List<Long> ids, Integer status) {
+        if (ids == null || ids.isEmpty()) {
+            throw new ServiceException("请选择物料");
+        }
+        int value = status != null && status == 0 ? 0 : 1;
+        for (Long id : ids) {
+            Item item = getById(id);
+            if (item == null) {
+                continue;
+            }
+            item.setStatus(value);
+            updateById(item);
+        }
+    }
+
+    @Override
     public void downloadTemplate(HttpServletResponse response) throws IOException {
         try (Workbook workbook = new XSSFWorkbook()) {
             Sheet sheet = workbook.createSheet("物料导入");

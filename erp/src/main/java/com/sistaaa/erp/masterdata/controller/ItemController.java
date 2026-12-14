@@ -1,6 +1,7 @@
 package com.sistaaa.erp.masterdata.controller;
 
 import com.sistaaa.erp.common.PageResult;
+import com.sistaaa.erp.masterdata.dto.BatchIdsDTO;
 import com.sistaaa.erp.masterdata.dto.ItemDTO;
 import com.sistaaa.erp.masterdata.dto.PageQueryDTO;
 import com.sistaaa.erp.masterdata.service.ItemService;
@@ -59,6 +60,22 @@ public class ItemController {
     @OperationLog(module = "基础数据", action = "编辑物料")
     public Result<ItemVO> update(@PathVariable Long id, @Valid @RequestBody ItemDTO dto) {
         return Result.success(itemService.updateItem(id, dto));
+    }
+
+    @PostMapping("/batch-delete")
+    @RequiresPermission("masterdata:item:delete")
+    @OperationLog(module = "基础数据", action = "批量删除物料")
+    public Result<Void> batchDelete(@Valid @RequestBody BatchIdsDTO dto) {
+        itemService.batchDelete(dto.getIds());
+        return Result.success();
+    }
+
+    @PostMapping("/batch-status")
+    @RequiresPermission("masterdata:item:edit")
+    @OperationLog(module = "基础数据", action = "批量启停物料")
+    public Result<Void> batchStatus(@Valid @RequestBody BatchIdsDTO dto) {
+        itemService.batchStatus(dto.getIds(), dto.getStatus());
+        return Result.success();
     }
 
     @DeleteMapping("/{id}")
