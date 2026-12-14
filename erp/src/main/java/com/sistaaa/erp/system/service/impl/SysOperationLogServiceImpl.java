@@ -43,6 +43,15 @@ public class SysOperationLogServiceImpl extends ServiceImpl<SysOperationLogMappe
         return new PageResult<>(list, result.getTotal(), result.getCurrent(), result.getSize());
     }
 
+    @Override
+    public List<LogVO> listAuthorizationHistory(String uriKeyword) {
+        return list(new QueryWrapper<SysOperationLog>()
+                .eq("module", "权限管理")
+                .like("request_uri", uriKeyword)
+                .orderByDesc("id")
+                .last("LIMIT 50")).stream().map(this::toVO).toList();
+    }
+
     private LogVO toVO(SysOperationLog log) {
         LogVO vo = new LogVO();
         vo.setId(log.getId());

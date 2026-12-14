@@ -5,14 +5,31 @@
         <h2>权限管理</h2>
         <p>目录、菜单、按钮、接口四类权限项，前端按权限动态生成路由与按钮</p>
       </div>
-      <el-button
-        v-permission="'system:permission:add'"
-        type="primary"
-        :icon="Plus"
-        @click="openCreate"
-      >
-        新增权限
-      </el-button>
+      <div class="page-actions">
+        <el-button
+          v-permission="'system:permission:edit'"
+          :disabled="!selectedIds.length"
+          @click="batchStatus(1)"
+        >
+          批量启用
+        </el-button>
+        <el-button
+          v-permission="'system:permission:edit'"
+          :disabled="!selectedIds.length"
+          @click="batchStatus(0)"
+        >
+          批量停用
+        </el-button>
+        <el-button v-permission="'system:permission:edit'" @click="openReorder">排序维护</el-button>
+        <el-button
+          v-permission="'system:permission:add'"
+          type="primary"
+          :icon="Plus"
+          @click="openCreate"
+        >
+          新增权限
+        </el-button>
+      </div>
     </div>
 
     <el-card shadow="never">
@@ -22,7 +39,9 @@
         row-key="id"
         :tree-props="{ children: 'children' }"
         default-expand-all
+        @selection-change="onSelectionChange"
       >
+        <el-table-column type="selection" width="48" />
         <el-table-column prop="permissionName" label="权限名称" min-width="200" />
         <el-table-column prop="permissionCode" label="权限编码" min-width="200" />
         <el-table-column label="类型" width="100" align="center">
@@ -162,6 +181,21 @@
         <el-button type="primary" :loading="submitting" @click="submit">保存</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="reorderVisible" title="排序维护（拖拽调整层级与顺序）" width="560px" destroy-on-close>
+      <p class="reorder-tip">按住节点拖动：拖到节点上成为子级，拖到节点之间调整顺序；松开后自动保存。</p>
+      <div class="reorder-tree">
+        <el-tree
+          :data="dragTree"
+          node-key="id"
+          :props="{ label: 'permissionName', children: 'children' }"
+          draggable
+          default-expand-all
+          :expand-on-click-node="false"
+          @node-drop="handleDrop"
+        />
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -170,14 +204,83 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import {
+  batchPermissionStatus,
   createPermission,
   deletePermission,
   getPermissionTree,
+  reorderPermissions,
   updatePermission,
 } from '@/api/system'
 
 const loading = ref(false)
 const tree = ref([])
+const selectedIds = ref([])
+const reorderVisible = ref(false)
+const dragTree = ref([])
+
+function onSelectionChange(rows) {
+  selectedIds.value = rows.map((row) => row.id)
+}
+async function batchStatus(status) {
+  if (!selectedIds.value.length) return
+  await batchPermissionStatus(selectedIds.value, status)
+  ElMessage.success(status === 1 ? '已批量启用' : '已批量停用')
+  loadTree()
+}
+function openReorder() {
+  dragTree.value = JSON.parse(JSON.stringify(tree.value || []))
+  reorderVisible.value = true
+}
+function findNode(nodes, id) {
+  for (const node of nodes || []) {
+    if (node.id === id) return node
+    const found = findNode(node.children, id)
+    if (found) return found
+  }
+  return null
+}
+function removeNode(nodes, id) {
+  for (let i = 0; i < (nodes || []).length; i++) {
+    if (nodes[i].id === id) return nodes.splice(i, 1)[0]
+    const removed = removeNode(nodes[i].children, id)
+    if (removed) return removed
+  }
+  return null
+}
+function flattenTree(nodes, parentId, out) {
+  ;(nodes || []).forEach((node, index) => {
+    out.push({ id: node.id, parentId: parentId ?? null, sortOrder: index + 1 })
+    flattenTree(node.children, node.id, out)
+  })
+}
+async function handleDrop(dragNode, dropNode, dropType) {
+  const dragged = removeNode(dragTree.value, dragNode.data.id)
+  if (!dragged) return
+  let newParentId = null
+  if (dropType === 'inner') {
+    const parent = findNode(dragTree.value, dropNode.data.id)
+    newParentId = dropNode.data.id
+    if (parent) {
+      if (!parent.children) parent.children = []
+      parent.children.push(dragged)
+    }
+  } else {
+    newParentId = dropNode.data.parentId ?? null
+    const siblings = newParentId == null
+      ? dragTree.value
+      : (findNode(dragTree.value, newParentId)?.children || dragTree.value)
+    let index = siblings.findIndex((node) => node.id === dropNode.data.id)
+    if (index < 0) index = siblings.length
+    if (dropType === 'after') index += 1
+    siblings.splice(index, 0, dragged)
+  }
+  dragged.parentId = newParentId
+  const orders = []
+  flattenTree(dragTree.value, null, orders)
+  await reorderPermissions(orders)
+  ElMessage.success('排序已保存')
+  loadTree()
+}
 
 function typeText(type) {
   return { 1: '目录', 2: '菜单', 3: '按钮', 4: '接口' }[type] || '未知'
@@ -305,6 +408,23 @@ onMounted(loadTree)
 .page-head h2 {
   margin: 0;
   color: var(--txt-primary);
+}
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.reorder-tip {
+  margin: 0 0 10px;
+  color: var(--txt-secondary);
+  font-size: 13px;
+}
+.reorder-tree {
+  max-height: 420px;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid #ebeef5;
+  border-radius: 6px;
 }
 .page-head p {
   margin: 6px 0 0;

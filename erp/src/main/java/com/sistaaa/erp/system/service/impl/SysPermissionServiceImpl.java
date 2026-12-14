@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sistaaa.erp.common.RecordIdGenerator;
 import com.sistaaa.erp.exception.ServiceException;
 import com.sistaaa.erp.system.dto.PermissionDTO;
+import com.sistaaa.erp.system.dto.PermissionOrderDTO;
 import com.sistaaa.erp.system.entity.SysPermission;
 import com.sistaaa.erp.system.entity.SysRolePermission;
 import com.sistaaa.erp.system.mapper.SysPermissionMapper;
@@ -107,6 +108,40 @@ public class SysPermissionServiceImpl extends ServiceImpl<SysPermissionMapper, S
     private void checkParent(Long parentId) {
         if (parentId != null && parentId != 0 && getById(parentId) == null) {
             throw new ServiceException("上级权限不存在");
+        }
+    }
+
+    @Override
+    @Transactional
+    public void reorder(List<PermissionOrderDTO> orders) {
+        if (orders == null || orders.isEmpty()) {
+            throw new ServiceException("排序数据不能为空");
+        }
+        for (PermissionOrderDTO dto : orders) {
+            SysPermission permission = getById(dto.getId());
+            if (permission == null) {
+                continue;
+            }
+            permission.setParentId(dto.getParentId());
+            permission.setSortOrder(dto.getSortOrder() == null ? 0 : dto.getSortOrder());
+            updateById(permission);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void batchStatus(List<Long> ids, Integer status) {
+        if (ids == null || ids.isEmpty()) {
+            throw new ServiceException("请选择权限项");
+        }
+        int value = status != null && status == 0 ? 0 : 1;
+        for (Long id : ids) {
+            SysPermission permission = getById(id);
+            if (permission == null) {
+                continue;
+            }
+            permission.setStatus(value);
+            updateById(permission);
         }
     }
 

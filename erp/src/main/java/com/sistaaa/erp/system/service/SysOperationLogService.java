@@ -6,7 +6,11 @@ import com.sistaaa.erp.system.dto.LogQueryDTO;
 import com.sistaaa.erp.system.entity.SysOperationLog;
 import com.sistaaa.erp.system.vo.LogVO;
 
+import java.util.List;
+
 public interface SysOperationLogService extends IService<SysOperationLog> {
 
     PageResult<LogVO> pageLogs(LogQueryDTO query);
+
+    List<LogVO> listAuthorizationHistory(String uriKeyword);
 }

@@ -53,7 +53,7 @@
           </template>
         </el-table-column>
         <el-table-column prop="description" label="描述" min-width="160" show-overflow-tooltip />
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="290" fixed="right">
           <template #default="{ row }">
             <el-button v-permission="'system:role:edit'" link type="primary" @click="openEdit(row)">
               编辑
@@ -66,6 +66,7 @@
             >
               分配权限
             </el-button>
+            <el-button link type="primary" @click="openGrantHistory(row)">授权历史</el-button>
             <el-button
               v-permission="'system:role:delete'"
               link
@@ -168,6 +169,25 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="grantHistoryVisible" title="授权变更历史" width="820px" destroy-on-close>
+      <el-table :data="grantHistory" border size="small" empty-text="暂无授权记录">
+        <el-table-column label="时间" width="160">
+          <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
+        </el-table-column>
+        <el-table-column prop="username" label="操作人" width="100" />
+        <el-table-column prop="action" label="操作" width="120" />
+        <el-table-column prop="requestUri" label="请求路径" min-width="220" show-overflow-tooltip />
+        <el-table-column label="结果" width="80" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
+              {{ row.status === 1 ? '成功' : '失败' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="errorMsg" label="错误信息" min-width="140" show-overflow-tooltip />
+      </el-table>
+    </el-dialog>
   </div>
 </template>
 
@@ -180,11 +200,21 @@ import {
   createRole,
   deleteRole,
   getPermissionTree,
+  getRoleGrantHistory,
   listRoles,
   updateRole,
 } from '@/api/system'
 
 const loading = ref(false)
+const grantHistoryVisible = ref(false)
+const grantHistory = ref([])
+function formatTime(value) {
+  return value ? String(value).replace('T', ' ').slice(0, 19) : '-'
+}
+async function openGrantHistory(row) {
+  grantHistory.value = await getRoleGrantHistory(row.id)
+  grantHistoryVisible.value = true
+}
 const roles = ref([])
 const permissions = ref([])
 const keyword = ref('')

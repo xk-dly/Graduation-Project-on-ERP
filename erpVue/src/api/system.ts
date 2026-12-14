@@ -185,3 +185,14 @@ export function deleteDept(id: number) {
 export function pageLogs(params: Record<string, any>) {
   return request.get<PageResult<LogVO>>('/system/logs', { params })
 }
+
+
+export function reorderPermissions(orders: Array<{ id: number; parentId: number | null; sortOrder: number }>) {
+  return request.post<void>('/system/permissions/reorder', orders)
+}
+export function batchPermissionStatus(ids: number[], status: number) {
+  return request.post<void>('/system/permissions/batch-status', { ids, status })
+}
+export function getRoleGrantHistory(id: number) {
+  return request.get<any[]>(`/system/roles/${id}/grant-history`)
+}

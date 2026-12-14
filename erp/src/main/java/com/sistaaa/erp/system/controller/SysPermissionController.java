@@ -2,7 +2,9 @@ package com.sistaaa.erp.system.controller;
 
 import com.sistaaa.erp.security.OperationLog;
 import com.sistaaa.erp.security.RequiresPermission;
+import com.sistaaa.erp.system.dto.PermissionBatchDTO;
 import com.sistaaa.erp.system.dto.PermissionDTO;
+import com.sistaaa.erp.system.dto.PermissionOrderDTO;
 import com.sistaaa.erp.system.service.SysPermissionService;
 import com.sistaaa.erp.system.vo.PermissionVO;
 import com.sistaaa.erp.utils.Result;
@@ -46,6 +48,22 @@ public class SysPermissionController {
     @OperationLog(module = "权限管理", action = "编辑权限")
     public Result<PermissionVO> update(@PathVariable Long id, @Valid @RequestBody PermissionDTO dto) {
         return Result.success(permissionService.updatePermission(id, dto));
+    }
+
+    @PostMapping("/reorder")
+    @RequiresPermission("system:permission:edit")
+    @OperationLog(module = "权限管理", action = "权限排序调整")
+    public Result<Void> reorder(@RequestBody List<PermissionOrderDTO> orders) {
+        permissionService.reorder(orders);
+        return Result.success();
+    }
+
+    @PostMapping("/batch-status")
+    @RequiresPermission("system:permission:edit")
+    @OperationLog(module = "权限管理", action = "批量启停权限")
+    public Result<Void> batchStatus(@RequestBody PermissionBatchDTO dto) {
+        permissionService.batchStatus(dto.getIds(), dto.getStatus());
+        return Result.success();
     }
 
     @DeleteMapping("/{id}")

@@ -4,7 +4,9 @@ import com.sistaaa.erp.security.LoginUserContext;
 import com.sistaaa.erp.security.OperationLog;
 import com.sistaaa.erp.security.RequiresPermission;
 import com.sistaaa.erp.system.dto.RoleDTO;
+import com.sistaaa.erp.system.service.SysOperationLogService;
 import com.sistaaa.erp.system.service.SysRoleService;
+import com.sistaaa.erp.system.vo.LogVO;
 import com.sistaaa.erp.system.vo.RoleVO;
 import com.sistaaa.erp.utils.Result;
 import jakarta.validation.Valid;
@@ -24,9 +26,11 @@ import java.util.List;
 public class SysRoleController {
 
     private final SysRoleService roleService;
+    private final SysOperationLogService logService;
 
-    public SysRoleController(SysRoleService roleService) {
+    public SysRoleController(SysRoleService roleService, SysOperationLogService logService) {
         this.roleService = roleService;
+        this.logService = logService;
     }
 
     @GetMapping
@@ -61,6 +65,12 @@ public class SysRoleController {
     public Result<Void> delete(@PathVariable Long id) {
         roleService.deleteRole(id, LoginUserContext.getOrThrow());
         return Result.success();
+    }
+
+    @GetMapping("/{id}/grant-history")
+    @RequiresPermission("system:role:list")
+    public Result<List<LogVO>> grantHistory(@PathVariable Long id) {
+        return Result.success(logService.listAuthorizationHistory("/roles/" + id + "/permissions"));
     }
 
     @PutMapping("/{id}/permissions")
