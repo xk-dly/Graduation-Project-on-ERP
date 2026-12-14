@@ -124,3 +124,19 @@ export function confirmSalesOrder(id: number, generateReceivable = false) {
 export function cancelSalesOrder(id: number) {
   return request.post<SalesOrderVO>(`/sales/orders/${id}/cancel`)
 }
+
+
+export interface SalesProfitTrendVO {
+  period: string
+  revenue: number
+  estimatedCost: number
+  grossProfit: number
+  grossMarginRate: number
+  orderCount: number
+}
+export function shipSalesOrder(id: number, data?: any) {
+  return request.post<SalesOrderVO>(`/sales/orders/${id}/ship`, data || {})
+}
+export function getSalesProfitTrend(months = 6) {
+  return request.get<SalesProfitTrendVO[]>('/sales/orders/profit-trend', { params: { months } })
+}

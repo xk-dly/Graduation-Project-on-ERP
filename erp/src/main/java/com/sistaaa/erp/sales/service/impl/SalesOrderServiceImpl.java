@@ -16,6 +16,10 @@ import com.sistaaa.erp.masterdata.service.CodingRuleService;
 import com.sistaaa.erp.masterdata.service.ItemService;
 import com.sistaaa.erp.sales.dto.SalesOrderDTO;
 import com.sistaaa.erp.sales.dto.SalesQueryDTO;
+import com.sistaaa.erp.sales.dto.ShipDTO;
+import com.sistaaa.erp.sales.dto.ShipItemDTO;
+import com.sistaaa.erp.sales.dto.EstimateItemDTO;
+import com.sistaaa.erp.sales.dto.SalesEstimateDTO;
 import com.sistaaa.erp.sales.dto.SoItemDTO;
 import com.sistaaa.erp.sales.entity.Customer;
 import com.sistaaa.erp.sales.entity.SalesOrder;
@@ -23,8 +27,11 @@ import com.sistaaa.erp.sales.entity.SoItem;
 import com.sistaaa.erp.sales.mapper.CustomerMapper;
 import com.sistaaa.erp.sales.mapper.SalesOrderMapper;
 import com.sistaaa.erp.sales.mapper.SoItemMapper;
+import com.sistaaa.erp.sales.service.SalesEstimateService;
 import com.sistaaa.erp.sales.service.SalesOrderService;
+import com.sistaaa.erp.sales.vo.SalesEstimateVO;
 import com.sistaaa.erp.sales.vo.SalesOrderVO;
+import com.sistaaa.erp.sales.vo.SalesProfitTrendVO;
 import com.sistaaa.erp.sales.vo.SoItemVO;
 import com.sistaaa.erp.security.LoginUser;
 import com.sistaaa.erp.security.LoginUserContext;
@@ -37,10 +44,12 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -59,6 +68,7 @@ public class SalesOrderServiceImpl extends ServiceImpl<SalesOrderMapper, SalesOr
     private final SysDeptService deptService;
     private final CodingRuleService codingRuleService;
     private final ReceivableService receivableService;
+    private final SalesEstimateService estimateService;
 
     public SalesOrderServiceImpl(SoItemMapper itemMapper,
                                  CustomerMapper customerMapper,
@@ -66,7 +76,8 @@ public class SalesOrderServiceImpl extends ServiceImpl<SalesOrderMapper, SalesOr
                                  EmployeeService employeeService,
                                  SysDeptService deptService,
                                  CodingRuleService codingRuleService,
-                                 ReceivableService receivableService) {
+                                 ReceivableService receivableService,
+                                 SalesEstimateService estimateService) {
         this.itemMapper = itemMapper;
         this.customerMapper = customerMapper;
         this.itemService = itemService;
@@ -74,6 +85,7 @@ public class SalesOrderServiceImpl extends ServiceImpl<SalesOrderMapper, SalesOr
         this.deptService = deptService;
         this.codingRuleService = codingRuleService;
         this.receivableService = receivableService;
+        this.estimateService = estimateService;
     }
 
     @Override
@@ -247,6 +259,126 @@ public class SalesOrderServiceImpl extends ServiceImpl<SalesOrderMapper, SalesOr
         order.setStatus(4);
         updateById(order);
         return getOrder(id);
+    }
+
+    @Override
+    @Transactional
+    public SalesOrderVO shipOrder(Long id, ShipDTO dto) {
+        SalesOrder order = getById(id);
+        if (order == null) {
+            throw new ServiceException("销售订单不存在");
+        }
+        if (order.getStatus() != 1 && order.getStatus() != 2) {
+            throw new ServiceException("只有已确认或部分发货的销售订单可以发货");
+        }
+        List<SoItem> items = itemMapper.selectList(new QueryWrapper<SoItem>()
+                .eq("order_id", id).orderByAsc("id"));
+        List<ShipItemDTO> shipItems = dto == null ? null : dto.getItems();
+        if (shipItems == null || shipItems.isEmpty()) {
+            shipItems = new ArrayList<>();
+            for (SoItem item : items) {
+                BigDecimal remaining = nvl(item.getQuantity()).subtract(nvl(item.getShippedQuantity()));
+                if (remaining.compareTo(BigDecimal.ZERO) > 0) {
+                    ShipItemDTO ship = new ShipItemDTO();
+                    ship.setItemId(item.getItemId());
+                    ship.setQuantity(remaining);
+                    shipItems.add(ship);
+                }
+            }
+        }
+        if (shipItems.isEmpty()) {
+            throw new ServiceException("订单明细已全部发货");
+        }
+        for (ShipItemDTO ship : shipItems) {
+            SoItem target = null;
+            for (SoItem item : items) {
+                if (item.getItemId().equals(ship.getItemId())) {
+                    target = item;
+                    break;
+                }
+            }
+            if (target == null) {
+                throw new ServiceException("发货物料不在订单中");
+            }
+            BigDecimal shipped = nvl(target.getShippedQuantity());
+            BigDecimal remaining = nvl(target.getQuantity()).subtract(shipped);
+            if (ship.getQuantity().compareTo(remaining) > 0) {
+                throw new ServiceException("发货数量超过剩余数量："
+                        + remaining.stripTrailingZeros().toPlainString());
+            }
+            target.setShippedQuantity(shipped.add(ship.getQuantity()));
+            itemMapper.updateById(target);
+        }
+        List<SoItem> refreshed = itemMapper.selectList(new QueryWrapper<SoItem>().eq("order_id", id));
+        boolean allShipped = refreshed.stream().allMatch(item ->
+                nvl(item.getShippedQuantity()).compareTo(nvl(item.getQuantity())) >= 0);
+        order.setStatus(allShipped ? 3 : 2);
+        updateById(order);
+        return getOrder(id);
+    }
+
+    @Override
+    public List<SalesProfitTrendVO> profitTrend(Integer months) {
+        int count = months == null || months <= 0 ? 6 : Math.min(months, 12);
+        YearMonth current = YearMonth.now();
+        YearMonth start = current.minusMonths(count - 1);
+        List<SalesOrder> orders = list(new QueryWrapper<SalesOrder>()
+                .ne("status", 4)
+                .ge("order_date", start.atDay(1))
+                .le("order_date", current.atEndOfMonth()));
+        Map<Long, List<SoItem>> orderItems = orders.isEmpty() ? Collections.emptyMap()
+                : itemMapper.selectList(new QueryWrapper<SoItem>()
+                        .in("order_id", orders.stream().map(SalesOrder::getId).toList()))
+                .stream().collect(Collectors.groupingBy(SoItem::getOrderId));
+        Map<String, BigDecimal[]> totals = new HashMap<>();
+        Map<String, Long> orderCounts = new HashMap<>();
+        for (SalesOrder order : orders) {
+            String period = YearMonth.from(order.getOrderDate()).toString();
+            BigDecimal[] values = totals.computeIfAbsent(period,
+                    key -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            orderCounts.merge(period, 1L, Long::sum);
+            List<SoItem> lines = orderItems.getOrDefault(order.getId(), Collections.emptyList());
+            if (lines.isEmpty()) {
+                values[0] = values[0].add(nvl(order.getTotalAmount()));
+                continue;
+            }
+            SalesEstimateDTO estimateDTO = new SalesEstimateDTO();
+            List<EstimateItemDTO> estimateItems = new ArrayList<>();
+            for (SoItem line : lines) {
+                EstimateItemDTO estimateItem = new EstimateItemDTO();
+                estimateItem.setItemId(line.getItemId());
+                estimateItem.setQuantity(nvl(line.getQuantity()));
+                estimateItem.setUnitPrice(nvl(line.getUnitPrice()));
+                estimateItems.add(estimateItem);
+            }
+            estimateDTO.setItems(estimateItems);
+            SalesEstimateVO estimate = estimateService.estimate(estimateDTO);
+            values[0] = values[0].add(nvl(estimate.getRevenue()));
+            values[1] = values[1].add(nvl(estimate.getEstimatedCost()));
+        }
+        List<SalesProfitTrendVO> result = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            String period = start.plusMonths(i).toString();
+            BigDecimal[] values = totals.getOrDefault(period,
+                    new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            BigDecimal profit = values[0].subtract(values[1]);
+            SalesProfitTrendVO vo = new SalesProfitTrendVO();
+            vo.setPeriod(period);
+            vo.setRevenue(values[0]);
+            vo.setEstimatedCost(values[1]);
+            vo.setGrossProfit(profit);
+            vo.setGrossMarginRate(values[0].compareTo(BigDecimal.ZERO) > 0
+                    ? profit.multiply(BigDecimal.valueOf(100))
+                    .divide(values[0], 2, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO);
+            vo.setOrderCount(orderCounts.getOrDefault(period, 0L));
+            result.add(vo);
+        }
+        return result;
+    }
+
+    private BigDecimal nvl(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private void apply(SalesOrder order, SalesOrderDTO dto) {

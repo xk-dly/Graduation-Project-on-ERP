@@ -5,9 +5,12 @@
         <h2>销售订单</h2>
         <p>客户下单、订单明细、确认与应收生成</p>
       </div>
-      <el-button v-permission="'sales:order:add'" type="primary" :icon="Plus" @click="openCreate">
-        新增销售订单
-      </el-button>
+      <div class="page-actions">
+        <el-button @click="openProfitTrend">利润趋势</el-button>
+        <el-button v-permission="'sales:order:add'" type="primary" :icon="Plus" @click="openCreate">
+          新增销售订单
+        </el-button>
+      </div>
     </div>
 
     <el-card shadow="never" class="filter-card">
@@ -47,7 +50,7 @@
             <el-tag :type="statusTag(row.status)" size="small">{{ row.statusText }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="320" fixed="right">
+        <el-table-column label="操作" width="380" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">详情</el-button>
             <el-button
@@ -67,6 +70,15 @@
               @click="confirmRow(row)"
             >
               确认
+            </el-button>
+            <el-button
+              v-if="row.status === 1 || row.status === 2"
+              v-permission="'sales:order:confirm'"
+              link
+              type="warning"
+              @click="openShip(row)"
+            >
+              发货
             </el-button>
             <el-button
               v-if="row.status !== 4"
@@ -259,6 +271,7 @@
         <el-table-column prop="itemCode" label="物料编码" width="130" />
         <el-table-column prop="itemName" label="物料名称" min-width="150" />
         <el-table-column prop="quantity" label="数量" width="100" align="right" />
+        <el-table-column prop="shippedQuantity" label="已发数量" width="110" align="right" />
         <el-table-column prop="unit" label="单位" width="80" />
         <el-table-column label="单价" width="110" align="right">
           <template #default="{ row }">{{ money(row.unitPrice) }}</template>
@@ -268,13 +281,69 @@
         </el-table-column>
       </el-table>
     </el-dialog>
+
+    <el-dialog v-model="shipVisible" title="销售订单发货" width="720px" destroy-on-close>
+      <el-descriptions :column="2" border size="small" style="margin-bottom: 14px">
+        <el-descriptions-item label="销售单号">{{ shipOrder.orderNo }}</el-descriptions-item>
+        <el-descriptions-item label="客户">{{ shipOrder.customerName }}</el-descriptions-item>
+      </el-descriptions>
+      <el-table :data="shipItems" border size="small">
+        <el-table-column prop="itemCode" label="物料编码" width="130" />
+        <el-table-column prop="itemName" label="物料名称" min-width="150" />
+        <el-table-column label="订购数量" width="110" align="right">
+          <template #default="{ row }">{{ Number(row.quantity || 0).toFixed(4) }}</template>
+        </el-table-column>
+        <el-table-column label="已发数量" width="110" align="right">
+          <template #default="{ row }">{{ Number(row.shippedQuantity || 0).toFixed(4) }}</template>
+        </el-table-column>
+        <el-table-column label="本次发货" width="150">
+          <template #default="{ row }">
+            <el-input-number
+              v-model="row.shipQty"
+              :min="0"
+              :max="Number(row.quantity || 0) - Number(row.shippedQuantity || 0)"
+              :precision="4"
+              size="small"
+              style="width: 100%"
+            />
+          </template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="shipVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitShip">确认发货</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="trendVisible" title="销售订单利润趋势（近 6 个月）" width="820px" destroy-on-close @closed="disposeTrendChart">
+      <div ref="trendChartRef" class="trend-chart"></div>
+      <el-table :data="trendList" border size="small">
+        <el-table-column prop="period" label="期间" width="110" />
+        <el-table-column label="收入" align="right">
+          <template #default="{ row }">{{ money(row.revenue) }}</template>
+        </el-table-column>
+        <el-table-column label="预估成本" align="right">
+          <template #default="{ row }">{{ money(row.estimatedCost) }}</template>
+        </el-table-column>
+        <el-table-column label="预估毛利" align="right">
+          <template #default="{ row }">
+            <span :class="Number(row.grossProfit) < 0 ? 'margin-loss' : 'margin-good'">{{ money(row.grossProfit) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="毛利率" width="100" align="right">
+          <template #default="{ row }">{{ Number(row.grossMarginRate || 0).toFixed(2) }}%</template>
+        </el-table-column>
+        <el-table-column prop="orderCount" label="订单数" width="80" align="center" />
+      </el-table>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import * as echarts from 'echarts'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import {
   cancelSalesOrder,
@@ -283,8 +352,10 @@ import {
   deleteSalesOrder,
   estimateSalesOrder,
   getSalesOrder,
+  getSalesProfitTrend,
   pageCustomers,
   pageSalesOrders,
+  shipSalesOrder,
   updateSalesOrder,
 } from '@/api/sales'
 import { pageItems } from '@/api/masterdata'
@@ -571,6 +642,71 @@ async function openDetail(row) {
   detailVisible.value = true
 }
 
+const shipVisible = ref(false)
+const shipOrder = ref({})
+const shipItems = ref([])
+async function openShip(row) {
+  const detail = await getSalesOrder(row.id)
+  shipOrder.value = detail
+  shipItems.value = (detail.items || []).map((item) => ({
+    ...item,
+    shipQty: Math.max(0, Number(item.quantity || 0) - Number(item.shippedQuantity || 0)),
+  }))
+  shipVisible.value = true
+}
+async function submitShip() {
+  const rows = shipItems.value.filter((item) => Number(item.shipQty || 0) > 0)
+  if (!rows.length) {
+    ElMessage.warning('请填写至少一条发货数量')
+    return
+  }
+  submitting.value = true
+  try {
+    await shipSalesOrder(shipOrder.value.id, {
+      items: rows.map((item) => ({ itemId: item.itemId, quantity: item.shipQty })),
+    })
+    ElMessage.success('发货已登记')
+    shipVisible.value = false
+    load()
+  } finally {
+    submitting.value = false
+  }
+}
+
+const trendVisible = ref(false)
+const trendList = ref([])
+const trendChartRef = ref()
+let trendChart = null
+async function openProfitTrend() {
+  trendList.value = await getSalesProfitTrend(6)
+  trendVisible.value = true
+  await nextTick()
+  renderTrendChart()
+}
+function renderTrendChart() {
+  if (!trendChartRef.value) return
+  if (!trendChart) trendChart = echarts.init(trendChartRef.value)
+  const rows = trendList.value || []
+  trendChart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['收入', '预估成本', '预估毛利'], top: 0 },
+    grid: { left: 65, right: 25, top: 45, bottom: 35 },
+    xAxis: { type: 'category', data: rows.map((row) => row.period) },
+    yAxis: { type: 'value' },
+    series: [
+      { name: '收入', type: 'bar', barWidth: 18, itemStyle: { color: '#409eff' }, data: rows.map((row) => Number(row.revenue || 0)) },
+      { name: '预估成本', type: 'bar', barWidth: 18, itemStyle: { color: '#e6a23c' }, data: rows.map((row) => Number(row.estimatedCost || 0)) },
+      { name: '预估毛利', type: 'line', smooth: true, itemStyle: { color: '#67c23a' }, data: rows.map((row) => Number(row.grossProfit || 0)) },
+    ],
+  })
+  trendChart.resize()
+}
+function disposeTrendChart() {
+  trendChart?.dispose()
+  trendChart = null
+}
+onUnmounted(disposeTrendChart)
+
 onMounted(async () => {
   const [customers, items, employees, depts] = await Promise.all([
     pageCustomers({ page: 1, pageSize: 500, status: 1 }),
@@ -661,5 +797,13 @@ onMounted(async () => {
 }
 .margin-loss {
   color: #f56c6c;
+}
+.page-actions {
+  display: flex;
+  gap: 10px;
+}
+.trend-chart {
+  height: 280px;
+  margin-bottom: 14px;
 }
 </style>

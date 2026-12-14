@@ -3,11 +3,13 @@ package com.sistaaa.erp.sales.controller;
 import com.sistaaa.erp.common.PageResult;
 import com.sistaaa.erp.sales.dto.SalesEstimateDTO;
 import com.sistaaa.erp.sales.dto.SalesOrderDTO;
+import com.sistaaa.erp.sales.dto.ShipDTO;
 import com.sistaaa.erp.sales.dto.SalesQueryDTO;
 import com.sistaaa.erp.sales.service.SalesEstimateService;
 import com.sistaaa.erp.sales.service.SalesOrderService;
 import com.sistaaa.erp.sales.vo.SalesEstimateVO;
 import com.sistaaa.erp.sales.vo.SalesOrderVO;
+import com.sistaaa.erp.sales.vo.SalesProfitTrendVO;
 import com.sistaaa.erp.security.OperationLog;
 import com.sistaaa.erp.security.RequiresPermission;
 import com.sistaaa.erp.utils.Result;
@@ -20,6 +22,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.List;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -81,6 +85,19 @@ public class SalesOrderController {
     public Result<SalesOrderVO> confirm(@PathVariable Long id,
                                         @RequestParam(required = false) Boolean generateReceivable) {
         return Result.success(orderService.confirmOrder(id, generateReceivable));
+    }
+
+    @PostMapping("/{id}/ship")
+    @RequiresPermission("sales:order:confirm")
+    @OperationLog(module = "销售管理", action = "销售订单发货")
+    public Result<SalesOrderVO> ship(@PathVariable Long id, @RequestBody(required = false) ShipDTO dto) {
+        return Result.success(orderService.shipOrder(id, dto));
+    }
+
+    @GetMapping("/profit-trend")
+    @RequiresPermission("sales:order:list")
+    public Result<List<SalesProfitTrendVO>> profitTrend(@RequestParam(required = false) Integer months) {
+        return Result.success(orderService.profitTrend(months));
     }
 
     @PostMapping("/{id}/cancel")
