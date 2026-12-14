@@ -15,6 +15,8 @@ import com.sistaaa.erp.finance.mapper.ReceivableMapper;
 import com.sistaaa.erp.finance.mapper.SalesRefMapper;
 import com.sistaaa.erp.finance.service.FinanceSupport;
 import com.sistaaa.erp.finance.service.ReceivableService;
+import com.sistaaa.erp.finance.vo.AgingBucketVO;
+import com.sistaaa.erp.finance.vo.ReceivableAgingVO;
 import com.sistaaa.erp.finance.vo.ReceivableVO;
 import com.sistaaa.erp.masterdata.service.CodingRuleService;
 import com.sistaaa.erp.security.LoginUser;
@@ -26,6 +28,8 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -176,6 +180,52 @@ public class ReceivableServiceImpl extends ServiceImpl<ReceivableMapper, Receiva
             throw new ServiceException("该应收账存在收付款流水，不能删除");
         }
         removeById(id);
+    }
+
+    @Override
+    public ReceivableAgingVO aging() {
+        String[] labels = {"未到期", "逾期 1-30 天", "逾期 31-60 天", "逾期 61-90 天", "逾期 90 天以上"};
+        BigDecimal[] amounts = new BigDecimal[labels.length];
+        long[] counts = new long[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            amounts[i] = BigDecimal.ZERO;
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        LocalDate today = LocalDate.now();
+        for (Receivable row : list(new QueryWrapper<>())) {
+            BigDecimal balance = nvl(row.getAmount()).subtract(nvl(row.getReceivedAmount()));
+            if (balance.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            int index = 0;
+            if (row.getDueDate() != null && row.getDueDate().isBefore(today)) {
+                long days = ChronoUnit.DAYS.between(row.getDueDate(), today);
+                if (days <= 30) {
+                    index = 1;
+                } else if (days <= 60) {
+                    index = 2;
+                } else if (days <= 90) {
+                    index = 3;
+                } else {
+                    index = 4;
+                }
+            }
+            amounts[index] = amounts[index].add(balance);
+            counts[index]++;
+            total = total.add(balance);
+        }
+        List<AgingBucketVO> buckets = new ArrayList<>();
+        for (int i = 0; i < labels.length; i++) {
+            AgingBucketVO bucket = new AgingBucketVO();
+            bucket.setLabel(labels[i]);
+            bucket.setAmount(amounts[i]);
+            bucket.setCount(counts[i]);
+            buckets.add(bucket);
+        }
+        ReceivableAgingVO vo = new ReceivableAgingVO();
+        vo.setTotal(total);
+        vo.setBuckets(buckets);
+        return vo;
     }
 
     private void apply(Receivable row, ReceivableDTO dto) {

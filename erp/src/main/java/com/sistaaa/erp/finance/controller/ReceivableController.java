@@ -4,6 +4,7 @@ import com.sistaaa.erp.common.PageResult;
 import com.sistaaa.erp.finance.dto.FinanceQueryDTO;
 import com.sistaaa.erp.finance.dto.ReceivableDTO;
 import com.sistaaa.erp.finance.service.ReceivableService;
+import com.sistaaa.erp.finance.vo.ReceivableAgingVO;
 import com.sistaaa.erp.finance.vo.ReceivableVO;
 import com.sistaaa.erp.security.OperationLog;
 import com.sistaaa.erp.security.RequiresPermission;
@@ -38,6 +39,12 @@ public class ReceivableController {
     @RequiresPermission("finance:receivable:list")
     public Result<ReceivableVO> detail(@PathVariable Long id) {
         return Result.success(receivableService.getReceivable(id));
+    }
+
+    @GetMapping("/aging")
+    @RequiresPermission("finance:receivable:list")
+    public Result<ReceivableAgingVO> aging() {
+        return Result.success(receivableService.aging());
     }
 
     @PostMapping

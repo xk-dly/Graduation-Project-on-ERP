@@ -277,3 +277,17 @@ export function getSalesOrderRefs() {
 export function getCustomerRefs() {
   return request.get<CustomerRef[]>('/finance/refs/customers')
 }
+
+
+export interface AgingBucketVO {
+  label: string
+  amount: number
+  count: number
+}
+export interface ReceivableAgingVO {
+  total: number
+  buckets: AgingBucketVO[]
+}
+export function getReceivableAging() {
+  return request.get<ReceivableAgingVO>('/finance/receivables/aging')
+}

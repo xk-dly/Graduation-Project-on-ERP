@@ -5,9 +5,12 @@
         <h2>应收管理</h2>
         <p>销售应收登记、收款核销与逾期跟踪</p>
       </div>
-      <el-button v-permission="'finance:receivable:add'" type="primary" :icon="Plus" @click="openCreate">
-        新增应收
-      </el-button>
+      <div class="page-actions">
+        <el-button @click="openAging">账龄分析</el-button>
+        <el-button v-permission="'finance:receivable:add'" type="primary" :icon="Plus" @click="openCreate">
+          新增应收
+        </el-button>
+      </div>
     </div>
 
     <el-card shadow="never" class="filter-card">
@@ -171,11 +174,24 @@
         <el-button type="primary" :loading="submitting" @click="submitReceive">确认收款</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="agingVisible" title="应收账龄分析" width="760px" destroy-on-close @closed="disposeAgingChart">
+      <p class="aging-total">未收余额合计：<b>{{ money(aging.total) }}</b></p>
+      <div ref="agingChartRef" class="aging-chart"></div>
+      <el-table :data="aging.buckets || []" border size="small">
+        <el-table-column prop="label" label="账龄区间" min-width="160" />
+        <el-table-column prop="count" label="笔数" width="100" align="center" />
+        <el-table-column label="金额" width="160" align="right">
+          <template #default="{ row }">{{ money(row.amount) }}</template>
+        </el-table-column>
+      </el-table>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import * as echarts from 'echarts'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import {
@@ -183,6 +199,7 @@ import {
   createReceivable,
   deleteReceivable,
   getCustomerRefs,
+  getReceivableAging,
   getSalesOrderRefs,
   pageReceivables,
   updateReceivable,
@@ -313,6 +330,44 @@ async function removeRow(row) {
   load()
 }
 
+const agingVisible = ref(false)
+const aging = ref({ total: 0, buckets: [] })
+const agingChartRef = ref()
+let agingChart = null
+async function openAging() {
+  aging.value = await getReceivableAging()
+  agingVisible.value = true
+  await nextTick()
+  renderAgingChart()
+}
+function renderAgingChart() {
+  if (!agingChartRef.value) return
+  if (!agingChart) agingChart = echarts.init(agingChartRef.value)
+  const buckets = aging.value.buckets || []
+  agingChart.setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 60, right: 20, top: 30, bottom: 40 },
+    xAxis: { type: 'category', data: buckets.map((item) => item.label) },
+    yAxis: { type: 'value', name: '金额' },
+    series: [
+      {
+        name: '应收余额',
+        type: 'bar',
+        barWidth: 30,
+        itemStyle: { color: '#e6a23c' },
+        label: { show: true, position: 'top', formatter: (p) => money(p.value) },
+        data: buckets.map((item) => Number(item.amount || 0)),
+      },
+    ],
+  })
+  agingChart.resize()
+}
+function disposeAgingChart() {
+  agingChart?.dispose()
+  agingChart = null
+}
+onUnmounted(disposeAgingChart)
+
 const receiveVisible = ref(false)
 const receiveRow = ref({})
 const receiveFormRef = ref()
@@ -395,6 +450,18 @@ onMounted(async () => {
 }
 .filter-card :deep(.el-form-item) {
   margin-bottom: 0;
+}
+.page-actions {
+  display: flex;
+  gap: 10px;
+}
+.aging-total {
+  margin: 0 0 10px;
+  color: var(--txt-secondary);
+}
+.aging-chart {
+  height: 260px;
+  margin-bottom: 14px;
 }
 .pager {
   display: flex;
