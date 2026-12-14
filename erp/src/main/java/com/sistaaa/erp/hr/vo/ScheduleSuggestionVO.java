@@ -17,4 +17,5 @@ public class ScheduleSuggestionVO {
     private BigDecimal plannedHours;
     private Boolean conflict;
     private String conflictReason;
+    private String matchNote;
 }

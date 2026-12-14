@@ -11,11 +11,13 @@ import com.sistaaa.erp.hr.dto.ScheduleApplyDTO;
 import com.sistaaa.erp.hr.dto.ScheduleDetailDTO;
 import com.sistaaa.erp.hr.dto.ScheduleGenerateDTO;
 import com.sistaaa.erp.hr.dto.SchedulePlanDTO;
+import com.sistaaa.erp.hr.entity.Attendance;
 import com.sistaaa.erp.hr.entity.Employee;
 import com.sistaaa.erp.hr.entity.HrWorkOrder;
 import com.sistaaa.erp.hr.entity.ScheduleDetail;
 import com.sistaaa.erp.hr.entity.SchedulePlan;
 import com.sistaaa.erp.hr.entity.Shift;
+import com.sistaaa.erp.hr.mapper.AttendanceMapper;
 import com.sistaaa.erp.hr.mapper.EmployeeMapper;
 import com.sistaaa.erp.hr.mapper.HrWorkOrderMapper;
 import com.sistaaa.erp.hr.mapper.ScheduleDetailMapper;
@@ -25,7 +27,9 @@ import com.sistaaa.erp.hr.service.ScheduleService;
 import com.sistaaa.erp.hr.vo.ScheduleDetailVO;
 import com.sistaaa.erp.hr.vo.SchedulePlanVO;
 import com.sistaaa.erp.hr.vo.ScheduleSuggestionVO;
+import com.sistaaa.erp.masterdata.entity.Item;
 import com.sistaaa.erp.masterdata.entity.ProcessRoute;
+import com.sistaaa.erp.masterdata.mapper.ItemMapper;
 import com.sistaaa.erp.masterdata.mapper.ProcessRouteMapper;
 import com.sistaaa.erp.system.entity.SysDept;
 import com.sistaaa.erp.system.mapper.SysDeptMapper;
@@ -42,6 +46,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 
@@ -54,19 +59,25 @@ public class ScheduleServiceImpl extends ServiceImpl<SchedulePlanMapper, Schedul
     private final HrWorkOrderMapper workOrderMapper;
     private final ProcessRouteMapper processRouteMapper;
     private final SysDeptMapper deptMapper;
+    private final AttendanceMapper attendanceMapper;
+    private final ItemMapper itemMapper;
 
     public ScheduleServiceImpl(ScheduleDetailMapper detailMapper,
                                EmployeeMapper employeeMapper,
                                ShiftMapper shiftMapper,
                                HrWorkOrderMapper workOrderMapper,
                                ProcessRouteMapper processRouteMapper,
-                               SysDeptMapper deptMapper) {
+                               SysDeptMapper deptMapper,
+                               AttendanceMapper attendanceMapper,
+                               ItemMapper itemMapper) {
         this.detailMapper = detailMapper;
         this.employeeMapper = employeeMapper;
         this.shiftMapper = shiftMapper;
         this.workOrderMapper = workOrderMapper;
         this.processRouteMapper = processRouteMapper;
         this.deptMapper = deptMapper;
+        this.attendanceMapper = attendanceMapper;
+        this.itemMapper = itemMapper;
     }
 
     @Override
@@ -204,6 +215,16 @@ public class ScheduleServiceImpl extends ServiceImpl<SchedulePlanMapper, Schedul
                         .ge("schedule_date", start)
                         .le("schedule_date", end))
                 .forEach(detail -> busyDates.add(key(detail.getEmployeeId(), detail.getScheduleDate())));
+        attendanceMapper.selectList(new QueryWrapper<Attendance>()
+                        .ge("work_date", start)
+                        .le("work_date", end)
+                        .in("status", 4, 5))
+                .forEach(row -> busyDates.add(key(row.getEmployeeId(), row.getWorkDate())));
+        Set<Long> productIds = workOrders.stream().map(HrWorkOrder::getProductId)
+                .filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+        Map<Long, Item> productMap = productIds.isEmpty() ? new HashMap<>()
+                : itemMapper.selectBatchIds(productIds).stream()
+                .collect(java.util.stream.Collectors.toMap(Item::getId, item -> item));
 
         List<ScheduleSuggestionVO> suggestions = new ArrayList<>();
         int employeeIndex = 0;
@@ -230,6 +251,10 @@ public class ScheduleServiceImpl extends ServiceImpl<SchedulePlanMapper, Schedul
                 required = BigDecimal.valueOf(8);
             }
             BigDecimal remaining = required;
+            Item product = productMap.get(workOrder.getProductId());
+            String skillKeyword = product == null ? null : product.getItemName();
+            List<Integer> candidateOrder = buildCandidateOrder(employees, skillKeyword,
+                    workOrder.getOrderNo());
             LocalDate date = workStart;
             outer:
             while (!date.isAfter(workEnd) && suggestions.size() < 2000) {
@@ -238,7 +263,7 @@ public class ScheduleServiceImpl extends ServiceImpl<SchedulePlanMapper, Schedul
                     if (shiftHours.compareTo(BigDecimal.ZERO) <= 0) {
                         continue;
                     }
-                    int chosen = findAvailable(employees, busyDates, date, employeeIndex);
+                    int chosen = findAvailableOrdered(employees, candidateOrder, busyDates, date, employeeIndex);
                     if (chosen < 0) {
                         continue;
                     }
@@ -254,6 +279,8 @@ public class ScheduleServiceImpl extends ServiceImpl<SchedulePlanMapper, Schedul
                     suggestion.setScheduleDate(date);
                     suggestion.setPlannedHours(planned.setScale(2, RoundingMode.HALF_UP));
                     suggestion.setConflict(false);
+                    suggestion.setMatchNote(isSkillMatched(employee, skillKeyword,
+                            workOrder.getOrderNo()) ? "技能匹配" : null);
                     suggestions.add(suggestion);
                     busyDates.add(key(employee.getId(), date));
                     remaining = remaining.subtract(planned);
@@ -369,10 +396,46 @@ public class ScheduleServiceImpl extends ServiceImpl<SchedulePlanMapper, Schedul
         }
     }
 
-    private int findAvailable(List<Employee> employees, Set<String> busyDates,
-                              LocalDate date, int startIndex) {
-        for (int offset = 0; offset < employees.size(); offset++) {
-            int index = (startIndex + offset) % employees.size();
+    private List<Integer> buildCandidateOrder(List<Employee> employees, String productName,
+                                              String orderNo) {
+        List<Integer> ordered = new ArrayList<>();
+        List<Integer> others = new ArrayList<>();
+        for (int i = 0; i < employees.size(); i++) {
+            if (isSkillMatched(employees.get(i), productName, orderNo)) {
+                ordered.add(i);
+            } else {
+                others.add(i);
+            }
+        }
+        ordered.addAll(others);
+        return ordered;
+    }
+
+    private boolean isSkillMatched(Employee employee, String productName, String orderNo) {
+        String scope = employee.getWorkScope();
+        if (!StringUtils.hasText(scope)) {
+            return false;
+        }
+        String text = scope.toLowerCase();
+        if (StringUtils.hasText(productName) && text.contains(productName.toLowerCase())) {
+            return true;
+        }
+        if (StringUtils.hasText(orderNo) && text.contains(orderNo.toLowerCase())) {
+            return true;
+        }
+        String[] productionKeywords = {"生产", "操作", "装配", "包装", "质检", "检验", "车间"};
+        for (String keyword : productionKeywords) {
+            if (text.contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int findAvailableOrdered(List<Employee> employees, List<Integer> order,
+                                     Set<String> busyDates, LocalDate date, int startIndex) {
+        for (int offset = 0; offset < order.size(); offset++) {
+            int index = order.get((startIndex + offset) % order.size());
             Employee employee = employees.get(index);
             if (!busyDates.contains(key(employee.getId(), date))) {
                 return index;

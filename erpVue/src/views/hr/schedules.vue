@@ -138,7 +138,7 @@
         </el-form-item>
       </el-form>
       <div class="hint">
-        按工单计划日期、工艺路线标准工时与人员可用工时生成建议；同一员工同一天只安排一次。
+        按工单计划日期、工艺路线标准工时与人员可用工时生成建议；同一员工同一天只安排一次；自动排除考勤请假/缺勤日期，并优先匹配工作范围包含产品名称的员工。
       </div>
       <el-table
         :data="suggestions"
@@ -158,6 +158,12 @@
             <el-tag v-if="row.conflict" type="danger" size="small">冲突</el-tag>
             <span v-else class="ok">可排</span>
             <span v-if="row.conflictReason" class="conflict-reason">{{ row.conflictReason }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="匹配" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.matchNote" type="success" size="small">{{ row.matchNote }}</el-tag>
+            <span v-else>-</span>
           </template>
         </el-table-column>
       </el-table>
