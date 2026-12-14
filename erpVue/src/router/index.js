@@ -79,7 +79,7 @@ router.beforeEach(async (to) => {
     try {
       await userStore.loadUser()
       addDynamicRoutes(router, userStore.menus)
-      return { path: to.fullPath, replace: true }
+      return { path: to.path, query: to.query, hash: to.hash, replace: true }
     } catch (e) {
       userStore.reset()
       clearTokens()

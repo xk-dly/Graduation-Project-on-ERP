@@ -218,6 +218,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 
@@ -241,15 +242,34 @@ const props = defineProps({
   idKey: { type: String, default: 'id' },
 })
 
+const route = useRoute()
+const router = useRouter()
 const loading = ref(false)
 const list = ref([])
 const total = ref(0)
 const page = ref(1)
 const storedPageSize = Number(localStorage.getItem('erp.pageSize'))
 const pageSize = ref(storedPageSize > 0 ? storedPageSize : 10)
-const query = reactive({ keyword: '', status: null })
+const query = reactive({
+  keyword: route.query.keyword ? String(route.query.keyword) : '',
+  status: route.query.status !== undefined && route.query.status !== '' ? Number(route.query.status) : null,
+})
 for (const filter of props.extraFilters) {
-  query[filter.prop] = null
+  const value = route.query[filter.prop]
+  query[filter.prop] = value !== undefined && value !== ''
+    ? (Number.isNaN(Number(value)) ? String(value) : Number(value))
+    : null
+}
+function syncQueryToUrl() {
+  const next = {}
+  if (query.keyword) next.keyword = query.keyword
+  if (query.status !== '' && query.status !== null) next.status = query.status
+  for (const filter of props.extraFilters) {
+    if (query[filter.prop] !== '' && query[filter.prop] !== null) {
+      next[filter.prop] = query[filter.prop]
+    }
+  }
+  router.replace({ query: next })
 }
 
 async function load() {
@@ -275,6 +295,7 @@ async function load() {
 }
 function search() {
   page.value = 1
+  syncQueryToUrl()
   load()
 }
 function resetQuery() {
