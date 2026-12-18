@@ -38,3 +38,12 @@ __pycache__/
 *.py[cod]
 .venv/
 .gstack/
+
+# ── 过程性文档（仅本地保留，不追踪）───────────────
+/NOTES.md
+/HANDOFF.md
+/PLAN.md
+/NEXT_TIPS.md
+/design-system/
+/erpVue/README.md
+*.tmp.md
