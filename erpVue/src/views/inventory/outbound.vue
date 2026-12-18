@@ -3,11 +3,14 @@
     <div class="page-head">
       <div>
         <h2>出库管理</h2>
-        <p>生产领料、销售出库与其他出库，完成前校验可用库存</p>
+        <p>生产领料、销售出库与其他出库，支持部分出库与缺料预测</p>
       </div>
-      <el-button v-permission="'inventory:outbound:add'" type="primary" :icon="Plus" @click="openCreate">
-        新增出库单
-      </el-button>
+      <div class="page-actions">
+        <el-button type="warning" plain @click="openShortage">缺料预测</el-button>
+        <el-button v-permission="'inventory:outbound:add'" type="primary" :icon="Plus" @click="openCreate">
+          新增出库单
+        </el-button>
+      </div>
     </div>
 
     <el-card shadow="never" class="filter-card">
@@ -65,25 +68,25 @@
               编辑
             </el-button>
             <el-button
-              v-if="row.status === 0 || row.status === 1"
+              v-if="row.status === 0 || row.status === 1 || row.status === 4"
               v-permission="'inventory:outbound:complete'"
               link
               type="success"
-              @click="completeRow(row)"
+              @click="openComplete(row)"
             >
               完成出库
             </el-button>
             <el-button
-              v-if="row.status === 0 || row.status === 1"
+              v-if="row.status === 0 || row.status === 1 || row.status === 4"
               v-permission="'inventory:outbound:complete'"
               link
               type="warning"
               @click="cancelRow(row)"
             >
-              取消
+              {{ row.status === 4 ? '取消剩余' : '取消' }}
             </el-button>
             <el-button
-              v-if="row.status === 0 || row.status === 3"
+              v-if="row.status === 0 || (row.status === 3 && !hasShipped(row))"
               v-permission="'inventory:outbound:delete'"
               link
               type="danger"
@@ -107,7 +110,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑出库单' : '新增出库单'" width="1020px" destroy-on-close>
+    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑出库单' : '新增出库单'" width="min(1100px, 94vw)" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-row :gutter="16">
           <el-col :span="8">
@@ -174,17 +177,17 @@
         <el-table-column label="可用库存" width="110" align="right">
           <template #default="{ row }">{{ qty(row.available) }}</template>
         </el-table-column>
-        <el-table-column label="数量" width="120">
+        <el-table-column label="数量" width="140">
           <template #default="{ row }">
-            <el-input-number v-model="row.quantity" :min="0.0001" :precision="4" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.quantity" :min="0.0001" :precision="4" size="small" style="width: 100%" />
           </template>
         </el-table-column>
-        <el-table-column label="单位成本" width="120">
+        <el-table-column label="单位成本" width="150">
           <template #default="{ row }">
-            <el-input-number v-model="row.unitCost" :min="0" :precision="4" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.unitCost" :min="0" :precision="4" size="small" style="width: 100%" />
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="70" align="center">
+        <el-table-column label="操作" width="80" align="center" fixed="right">
           <template #default="{ $index }">
             <el-button link type="danger" size="small" @click="form.items.splice($index, 1)">删除</el-button>
           </template>
@@ -197,7 +200,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="detailVisible" title="出库单详情" width="900px" destroy-on-close>
+    <el-dialog v-model="detailVisible" title="出库单详情" width="min(1100px, 94vw)" destroy-on-close>
       <el-descriptions :column="3" border size="small">
         <el-descriptions-item label="出库单号">{{ detail.outboundNo }}</el-descriptions-item>
         <el-descriptions-item label="类型">{{ detail.outboundTypeText }}</el-descriptions-item>
@@ -213,7 +216,9 @@
         <el-table-column prop="itemName" label="物料名称" min-width="150" />
         <el-table-column prop="locationCode" label="库位" width="110" />
         <el-table-column prop="batchNo" label="批次" width="100" />
-        <el-table-column prop="quantity" label="数量" width="100" align="right" />
+        <el-table-column prop="quantity" label="单据数量" width="100" align="right" />
+        <el-table-column prop="shippedQuantity" label="已出数量" width="100" align="right" />
+        <el-table-column prop="remainingQuantity" label="未出数量" width="100" align="right" />
         <el-table-column label="单位成本" width="110" align="right">
           <template #default="{ row }">{{ money(row.unitCost) }}</template>
         </el-table-column>
@@ -222,11 +227,121 @@
         </el-table-column>
       </el-table>
     </el-dialog>
+
+    <el-dialog v-model="shortageVisible" title="出库缺料预测" width="min(1080px, 94vw)" destroy-on-close>
+      <div class="shortage-bar">
+        <span>统计范围：未完成/未取消出库单的剩余待出数量，按“仓库 + 物料”对比可用库存；在途采购仅作参考、不抵扣缺口。</span>
+        <el-select v-model="shortageWarehouseId" clearable placeholder="全部仓库" style="width: 190px" @change="loadShortage">
+          <el-option v-for="item in warehouseOptions" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+      </div>
+      <el-table
+        ref="shortageTableRef"
+        v-loading="shortageLoading"
+        :data="shortageRows"
+        border
+        size="small"
+        row-key="rowKey"
+        empty-text="当前无明显缺料"
+        @selection-change="onShortageSelection"
+      >
+        <el-table-column type="selection" width="45" />
+        <el-table-column prop="warehouseName" label="仓库" min-width="110" />
+        <el-table-column prop="itemCode" label="物料编码" width="130" />
+        <el-table-column prop="itemName" label="物料名称" min-width="140" />
+        <el-table-column prop="unit" label="单位" width="80" />
+        <el-table-column label="剩余待出" width="100" align="right">
+          <template #default="{ row }">{{ qty(row.remainingDemand) }}</template>
+        </el-table-column>
+        <el-table-column label="可用库存" width="100" align="right">
+          <template #default="{ row }">{{ qty(row.availableQuantity) }}</template>
+        </el-table-column>
+        <el-table-column label="在途采购（参考）" width="145" align="right">
+          <template #default="{ row }">{{ qty(row.inTransitQuantity) }}</template>
+        </el-table-column>
+        <el-table-column label="缺口数量" width="160">
+          <template #default="{ row }">
+            <el-input-number
+              controls-position="right"
+              v-model="row.shortageQuantity"
+              :min="0"
+              :max="row.rawShortage"
+              :precision="4"
+              size="small"
+              style="width: 100%"
+            />
+          </template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <span class="shortage-tip">已选 {{ shortageSelection.length }} 项，同一物料跨仓库将合并缺口数量，预填到采购申请新增弹窗，保存后才创建草稿。</span>
+        <el-button @click="shortageVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" :disabled="!shortageSelection.length" @click="generateRequisition">
+          生成采购申请
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="completeVisible" title="完成出库" width="min(1080px, 94vw)" destroy-on-close>
+      <el-descriptions :column="4" border size="small">
+        <el-descriptions-item label="出库单号">{{ completeRowData.outboundNo }}</el-descriptions-item>
+        <el-descriptions-item label="类型">{{ completeRowData.outboundTypeText }}</el-descriptions-item>
+        <el-descriptions-item label="仓库">{{ completeRowData.warehouseName }}</el-descriptions-item>
+        <el-descriptions-item label="状态">{{ completeRowData.statusText }}</el-descriptions-item>
+      </el-descriptions>
+      <el-alert
+        v-if="completeShortage"
+        type="warning"
+        :closable="false"
+        show-icon
+        title="部分明细当前可用库存不足：本次可先按实际拿取数量出库，剩余数量保留在单据中，后续可再次点击“完成出库”。"
+        style="margin: 12px 0"
+      />
+      <el-table :data="completeItems" border size="small" style="margin-top: 12px">
+        <el-table-column prop="itemCode" label="物料编码" width="130" />
+        <el-table-column prop="itemName" label="物料名称" min-width="140" />
+        <el-table-column prop="locationCode" label="库位" width="100" />
+        <el-table-column prop="batchNo" label="批次" width="90" />
+        <el-table-column label="单据数量" width="100" align="right">
+          <template #default="{ row }">{{ qty(row.quantity) }}</template>
+        </el-table-column>
+        <el-table-column label="已出数量" width="100" align="right">
+          <template #default="{ row }">{{ qty(row.shippedQuantity) }}</template>
+        </el-table-column>
+        <el-table-column label="剩余未出" width="100" align="right">
+          <template #default="{ row }">{{ qty(row.remaining) }}</template>
+        </el-table-column>
+        <el-table-column label="当前可用库存" width="120" align="right">
+          <template #default="{ row }">
+            <span :class="{ 'stock-short': row.available < row.remaining }">{{ qty(row.available) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="本次实出数量" width="160">
+          <template #default="{ row }">
+            <el-input-number
+              controls-position="right"
+              v-model="row.actualQuantity"
+              :min="0"
+              :max="row.maxActual"
+              :precision="4"
+              :disabled="row.remaining <= 0 || row.available <= 0"
+              size="small"
+              style="width: 100%"
+            />
+          </template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="completeVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitComplete">确认出库</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import {
@@ -235,6 +350,7 @@ import {
   createOutbound,
   deleteOutbound,
   getOutbound,
+  getOutboundShortage,
   listStock,
   pageOutbounds,
   updateOutbound,
@@ -244,6 +360,7 @@ import { pageItems, pageLocations, pageWarehouses } from '@/api/masterdata'
 
 const loading = ref(false)
 const list = ref([])
+const router = useRouter()
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
@@ -265,10 +382,12 @@ const statusOptions = [
   { value: 1, label: '待审核' },
   { value: 2, label: '已完成' },
   { value: 3, label: '已取消' },
+  { value: 4, label: '部分出库' },
 ]
-const statusTag = (value) => ({ 0: 'info', 1: 'warning', 2: 'success', 3: 'info' }[value] || 'info')
+const statusTag = (value) => ({ 0: 'info', 1: 'warning', 2: 'success', 3: 'info', 4: 'primary' }[value] || 'info')
 const money = (value) => Number(value || 0).toFixed(2)
 const qty = (value) => Number(value || 0).toFixed(4)
+const hasShipped = (row) => (row.items || []).some((item) => Number(item.shippedQuantity || 0) > 0)
 
 async function load() {
   loading.value = true
@@ -459,14 +578,137 @@ async function submit() {
     submitting.value = false
   }
 }
-async function completeRow(row) {
-  await ElMessageBox.confirm(`确定完成出库“${row.outboundNo}”吗？完成后会扣减库存并写入流水。`, '提示', { type: 'warning' })
-  await completeOutbound(row.id)
-  ElMessage.success('出库已完成')
-  load()
+const shortageVisible = ref(false)
+const shortageLoading = ref(false)
+const shortageWarehouseId = ref(null)
+const shortageRows = ref([])
+const shortageSelection = ref([])
+const shortageTableRef = ref()
+async function openShortage() {
+  shortageWarehouseId.value = null
+  shortageVisible.value = true
+  await loadShortage()
+}
+async function loadShortage() {
+  shortageLoading.value = true
+  try {
+    const data = await getOutboundShortage({
+      warehouseId: shortageWarehouseId.value ?? undefined,
+    })
+    shortageRows.value = (data || []).map((row) => ({
+      ...row,
+      rowKey: `${row.warehouseId}-${row.itemId}`,
+      rawShortage: Number(row.shortageQuantity || 0),
+      shortageQuantity: Number(row.shortageQuantity || 0),
+    }))
+    shortageSelection.value = []
+    await nextTick()
+    shortageTableRef.value?.clearSelection()
+    shortageRows.value.forEach((row) => shortageTableRef.value?.toggleRowSelection(row, true))
+  } finally {
+    shortageLoading.value = false
+  }
+}
+function onShortageSelection(rows) {
+  shortageSelection.value = rows
+}
+function generateRequisition() {
+  const merged = new Map()
+  for (const row of shortageSelection.value) {
+    const quantity = Number(row.shortageQuantity || 0)
+    if (quantity <= 0) continue
+    if (!merged.has(row.itemId)) {
+      merged.set(row.itemId, {
+        itemId: row.itemId,
+        quantity: 0,
+        estimatedPrice: Number(row.referencePrice || 0),
+        purpose: '出库缺料预测',
+        remark: '',
+      })
+    }
+    merged.get(row.itemId).quantity += quantity
+  }
+  if (!merged.size) {
+    ElMessage.warning('所选缺料行的缺口数量均为 0，请调整后再生成')
+    return
+  }
+  sessionStorage.setItem('erp_requisition_prefill', JSON.stringify({
+    remark: '由出库缺料预测自动填充',
+    items: Array.from(merged.values()),
+  }))
+  shortageVisible.value = false
+  router.push({ path: '/purchase/requisitions', query: { createFromShortage: '1' } })
+}
+
+const completeVisible = ref(false)
+const completeRowData = ref({})
+const completeItems = ref([])
+const completeShortage = computed(() =>
+  completeItems.value.some((item) => item.remaining > 0 && item.available < item.remaining),
+)
+async function openComplete(row) {
+  const data = await getOutbound(row.id)
+  completeRowData.value = data
+  const rows = []
+  for (const item of data.items || []) {
+    const shipped = Number(item.shippedQuantity || 0)
+    const remaining = Math.max(0, Number(item.quantity || 0) - shipped)
+    let available = 0
+    if (remaining > 0) {
+      const stocks = await listStock({ warehouseId: data.warehouseId, itemId: item.itemId })
+      available = (stocks || [])
+        .filter((stock) => stock.locationId === item.locationId
+          && (stock.batchNo || '') === (item.batchNo || ''))
+        .reduce((sum, stock) => sum + Number(stock.availableQuantity || 0), 0)
+      available = Math.max(0, available)
+    }
+    const maxActual = Math.min(remaining, available)
+    rows.push({
+      ...item,
+      quantity: Number(item.quantity || 0),
+      shippedQuantity: shipped,
+      remaining,
+      available,
+      maxActual,
+      actualQuantity: maxActual,
+    })
+  }
+  completeItems.value = rows
+  completeVisible.value = true
+}
+async function submitComplete() {
+  if (!completeItems.value.some((item) => Number(item.actualQuantity || 0) > 0)) {
+    ElMessage.warning('至少一行本次实出数量必须大于 0')
+    return
+  }
+  if (completeItems.value.some((item) => Number(item.actualQuantity || 0) > item.maxActual + 1e-9)) {
+    ElMessage.warning('本次实出数量不能超过可用库存或剩余未出数量')
+    return
+  }
+  submitting.value = true
+  try {
+    const result = await completeOutbound(completeRowData.value.id, {
+      items: completeItems.value.map((item) => ({
+        outboundItemId: item.id,
+        quantity: Number(item.actualQuantity || 0),
+      })),
+    })
+    if (result.status === 2) {
+      ElMessage.success('出库已完成')
+    } else {
+      ElMessage.success('已完成部分出库，剩余数量可后续继续完成出库')
+    }
+    completeVisible.value = false
+    load()
+  } finally {
+    submitting.value = false
+  }
 }
 async function cancelRow(row) {
-  await ElMessageBox.confirm(`确定取消出库“${row.outboundNo}”吗？`, '提示', { type: 'warning' })
+  const message = row.status === 4
+    ? `确定取消出库“${row.outboundNo}”的剩余未出数量吗？已出库数量与库存流水会保留。`
+    : `确定取消出库“${row.outboundNo}”吗？`
+  await ElMessageBox.confirm(message, '提示', { type: 'warning' })
   await cancelOutbound(row.id)
   ElMessage.success('出库已取消')
   load()
@@ -536,6 +778,25 @@ onMounted(async () => {
   justify-content: flex-end;
   margin-top: 16px;
 }
+.page-actions {
+  display: flex;
+  gap: 10px;
+}
+.shortage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+  color: var(--txt-secondary);
+  font-size: 13px;
+}
+.shortage-tip {
+  float: left;
+  color: var(--txt-secondary);
+  font-size: 12px;
+  line-height: 32px;
+}
 .detail-head {
   display: flex;
   align-items: center;
@@ -543,5 +804,9 @@ onMounted(async () => {
   margin: 18px 0 10px;
   font-weight: 600;
   color: var(--txt-primary);
+}
+.stock-short {
+  color: var(--danger);
+  font-weight: 600;
 }
 </style>

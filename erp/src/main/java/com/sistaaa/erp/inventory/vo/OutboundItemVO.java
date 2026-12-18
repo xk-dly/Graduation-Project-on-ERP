@@ -16,6 +16,8 @@ public class OutboundItemVO {
     private String locationCode;
     private String batchNo;
     private BigDecimal quantity;
+    private BigDecimal shippedQuantity;
+    private BigDecimal remainingQuantity;
     private BigDecimal unitCost;
     private BigDecimal amount;
     private String remark;

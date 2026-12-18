@@ -8,6 +8,8 @@ import com.sistaaa.erp.common.RecordIdGenerator;
 import com.sistaaa.erp.exception.ServiceException;
 import com.sistaaa.erp.hr.entity.Employee;
 import com.sistaaa.erp.inventory.dto.InventoryQueryDTO;
+import com.sistaaa.erp.inventory.dto.OutboundCompleteDTO;
+import com.sistaaa.erp.inventory.dto.OutboundCompleteItemDTO;
 import com.sistaaa.erp.inventory.dto.OutboundDTO;
 import com.sistaaa.erp.inventory.dto.OutboundItemDTO;
 import com.sistaaa.erp.inventory.entity.Inventory;
@@ -20,10 +22,15 @@ import com.sistaaa.erp.inventory.service.InventorySupport;
 import com.sistaaa.erp.inventory.service.OutboundService;
 import com.sistaaa.erp.inventory.vo.OutboundItemVO;
 import com.sistaaa.erp.inventory.vo.OutboundOrderVO;
+import com.sistaaa.erp.inventory.vo.OutboundShortageVO;
 import com.sistaaa.erp.masterdata.entity.Item;
 import com.sistaaa.erp.masterdata.entity.Warehouse;
 import com.sistaaa.erp.masterdata.entity.WarehouseLocation;
 import com.sistaaa.erp.masterdata.service.CodingRuleService;
+import com.sistaaa.erp.purchase.entity.PoItem;
+import com.sistaaa.erp.purchase.entity.PurchaseOrder;
+import com.sistaaa.erp.purchase.mapper.PoItemMapper;
+import com.sistaaa.erp.purchase.mapper.PurchaseOrderMapper;
 import com.sistaaa.erp.security.LoginUser;
 import com.sistaaa.erp.security.LoginUserContext;
 import com.sistaaa.erp.system.entity.SysDept;
@@ -37,6 +44,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,7 +55,7 @@ import java.util.stream.Collectors;
 public class OutboundServiceImpl extends ServiceImpl<OutboundOrderMapper, OutboundOrder>
         implements OutboundService {
 
-    private static final String[] STATUS_TEXT = {"草稿", "待审核", "已完成", "已取消"};
+    private static final String[] STATUS_TEXT = {"草稿", "待审核", "已完成", "已取消", "部分出库"};
     private static final String[] TYPE_TEXT = {"", "生产领料", "销售出库", "其他出库"};
     private static final int[] MOVEMENT_TYPE = {0, 4, 5, 6};
 
@@ -54,15 +63,21 @@ public class OutboundServiceImpl extends ServiceImpl<OutboundOrderMapper, Outbou
     private final StockInventoryMapper inventoryMapper;
     private final InventorySupport support;
     private final CodingRuleService codingRuleService;
+    private final PurchaseOrderMapper purchaseOrderMapper;
+    private final PoItemMapper poItemMapper;
 
     public OutboundServiceImpl(OutboundOrderItemMapper itemMapper,
                                StockInventoryMapper inventoryMapper,
                                InventorySupport support,
-                               CodingRuleService codingRuleService) {
+                               CodingRuleService codingRuleService,
+                               PurchaseOrderMapper purchaseOrderMapper,
+                               PoItemMapper poItemMapper) {
         this.itemMapper = itemMapper;
         this.inventoryMapper = inventoryMapper;
         this.support = support;
         this.codingRuleService = codingRuleService;
+        this.purchaseOrderMapper = purchaseOrderMapper;
+        this.poItemMapper = poItemMapper;
     }
 
     @Override
@@ -179,50 +194,101 @@ public class OutboundServiceImpl extends ServiceImpl<OutboundOrderMapper, Outbou
         if (order.getStatus() != 0 && order.getStatus() != 3) {
             throw new ServiceException("只有草稿或已取消的出库单可以删除");
         }
+        List<OutboundOrderItem> existingItems = itemMapper.selectList(new QueryWrapper<OutboundOrderItem>()
+                .eq("outbound_id", id));
+        boolean shipped = existingItems.stream()
+                .anyMatch(item -> nvl(item.getShippedQuantity()).compareTo(BigDecimal.ZERO) > 0);
+        if (shipped) {
+            throw new ServiceException("该出库单已发生部分出库，不能删除");
+        }
         itemMapper.delete(new QueryWrapper<OutboundOrderItem>().eq("outbound_id", id));
         removeById(id);
     }
 
     @Override
     @Transactional
-    public OutboundOrderVO completeOutbound(Long id) {
+    public OutboundOrderVO completeOutbound(Long id, OutboundCompleteDTO dto) {
         OutboundOrder order = getById(id);
         if (order == null) {
             throw new ServiceException("出库单不存在");
         }
-        if (order.getStatus() != 0 && order.getStatus() != 1) {
-            throw new ServiceException("只有草稿或待审核的出库单可以完成");
+        if (order.getStatus() != 0 && order.getStatus() != 1 && order.getStatus() != 4) {
+            throw new ServiceException("只有草稿、待审核或部分出库的出库单可以完成");
         }
         List<OutboundOrderItem> items = itemMapper.selectList(new QueryWrapper<OutboundOrderItem>()
-                .eq("outbound_id", id));
+                .eq("outbound_id", id).orderByAsc("id"));
         if (items.isEmpty()) {
             throw new ServiceException("出库单没有明细");
         }
+        Map<Long, OutboundOrderItem> itemMapById = items.stream()
+                .collect(Collectors.toMap(OutboundOrderItem::getId, item -> item));
+        Map<Long, BigDecimal> actualMap = new java.util.HashMap<>();
+        if (dto == null || dto.getItems() == null || dto.getItems().isEmpty()) {
+            throw new ServiceException("请填写本次实出数量");
+        }
+        for (OutboundCompleteItemDTO dtoItem : dto.getItems()) {
+            if (!itemMapById.containsKey(dtoItem.getOutboundItemId())) {
+                throw new ServiceException("出库明细不存在");
+            }
+            BigDecimal actual = dtoItem.getQuantity() == null ? BigDecimal.ZERO : dtoItem.getQuantity();
+            if (actual.compareTo(BigDecimal.ZERO) < 0) {
+                throw new ServiceException("本次实出数量不能为负数");
+            }
+            actualMap.merge(dtoItem.getOutboundItemId(), actual, BigDecimal::add);
+        }
+
         Map<Long, Item> itemMap = support.items(items.stream()
                 .map(OutboundOrderItem::getItemId).toList());
         int movementType = MOVEMENT_TYPE[order.getOutboundType()];
+        BigDecimal totalRequested = BigDecimal.ZERO;
         for (OutboundOrderItem item : items) {
+            BigDecimal quantity = nvl(item.getQuantity());
+            BigDecimal shipped = nvl(item.getShippedQuantity());
+            BigDecimal remaining = quantity.subtract(shipped);
+            if (remaining.compareTo(BigDecimal.ZERO) < 0) {
+                remaining = BigDecimal.ZERO;
+            }
+            BigDecimal requested = actualMap.getOrDefault(item.getId(), BigDecimal.ZERO);
+            if (requested.compareTo(BigDecimal.ZERO) == 0) {
+                continue;
+            }
+            Item master = itemMap.get(item.getItemId());
+            String name = master == null ? String.valueOf(item.getItemId()) : master.getItemName();
+            if (requested.compareTo(remaining) > 0) {
+                throw new ServiceException("本次实出数量超过剩余未出数量：" + name
+                        + "，剩余 " + remaining.stripTrailingZeros().toPlainString());
+            }
             Inventory stock = support.lockStock(item.getItemId(), order.getWarehouseId(),
                     item.getLocationId(), item.getBatchNo());
             if (stock == null) {
-                throw new ServiceException("库存不足，物料不存在库存记录");
+                throw new ServiceException("库存不足：" + name + "，无可用库存记录");
             }
             BigDecimal before = nvl(stock.getQuantity());
             BigDecimal available = before.subtract(nvl(stock.getReservedQuantity()));
-            if (available.compareTo(item.getQuantity()) < 0) {
-                Item master = itemMap.get(item.getItemId());
-                String name = master == null ? String.valueOf(item.getItemId()) : master.getItemName();
-                throw new ServiceException("库存不足：" + name + "，可用 " + available.stripTrailingZeros().toPlainString());
+            if (available.compareTo(requested) < 0) {
+                throw new ServiceException("库存不足：" + name + "，可用 "
+                        + Math.max(0, available.doubleValue()) + "，本次实出 "
+                        + requested.stripTrailingZeros().toPlainString());
             }
-            BigDecimal after = before.subtract(item.getQuantity());
+            BigDecimal after = before.subtract(requested);
             stock.setQuantity(after);
             inventoryMapper.updateById(stock);
+            BigDecimal unitCost = nvl(item.getUnitCost());
+            BigDecimal lineAmount = unitCost.multiply(requested).setScale(2, RoundingMode.HALF_UP);
             support.recordMovement(item.getItemId(), order.getWarehouseId(), item.getLocationId(),
-                    item.getBatchNo(), movementType, item.getQuantity(), before, after,
-                    item.getUnitCost(), item.getAmount(), "outbound_order", order.getId(),
+                    item.getBatchNo(), movementType, requested, before, after,
+                    unitCost, lineAmount, "outbound_order", order.getId(),
                     order.getOutboundNo(), item.getRemark());
+            item.setShippedQuantity(shipped.add(requested));
+            itemMapper.updateById(item);
+            totalRequested = totalRequested.add(requested);
         }
-        order.setStatus(2);
+        if (totalRequested.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ServiceException("至少一行本次实出数量必须大于 0");
+        }
+        boolean allDone = items.stream().allMatch(item ->
+                nvl(item.getShippedQuantity()).compareTo(nvl(item.getQuantity())) >= 0);
+        order.setStatus(allDone ? 2 : 4);
         updateById(order);
         return getOutbound(id);
     }
@@ -234,12 +300,110 @@ public class OutboundServiceImpl extends ServiceImpl<OutboundOrderMapper, Outbou
         if (order == null) {
             throw new ServiceException("出库单不存在");
         }
-        if (order.getStatus() != 0 && order.getStatus() != 1) {
-            throw new ServiceException("只有草稿或待审核的出库单可以取消");
+        if (order.getStatus() != 0 && order.getStatus() != 1 && order.getStatus() != 4) {
+            throw new ServiceException("只有草稿、待审核或部分出库的出库单可以取消");
         }
         order.setStatus(3);
         updateById(order);
         return getOutbound(id);
+    }
+
+    @Override
+    public List<OutboundShortageVO> shortageForecast(Long warehouseId) {
+        QueryWrapper<OutboundOrder> orderWrapper = new QueryWrapper<OutboundOrder>()
+                .in("status", 0, 1, 4);
+        if (warehouseId != null) {
+            orderWrapper.eq("warehouse_id", warehouseId);
+        }
+        List<OutboundOrder> orders = list(orderWrapper);
+        if (orders.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Long> orderWarehouse = orders.stream()
+                .collect(Collectors.toMap(OutboundOrder::getId, OutboundOrder::getWarehouseId, (a, b) -> a));
+        List<OutboundOrderItem> demandItems = itemMapper.selectList(new QueryWrapper<OutboundOrderItem>()
+                .in("outbound_id", orderWarehouse.keySet()));
+        Map<String, BigDecimal> demand = new HashMap<>();
+        Map<String, Long[]> keyIds = new HashMap<>();
+        for (OutboundOrderItem item : demandItems) {
+            BigDecimal remaining = nvl(item.getQuantity()).subtract(nvl(item.getShippedQuantity()));
+            if (remaining.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            Long whId = orderWarehouse.get(item.getOutboundId());
+            if (whId == null) {
+                continue;
+            }
+            String key = whId + ":" + item.getItemId();
+            demand.merge(key, remaining, BigDecimal::add);
+            keyIds.putIfAbsent(key, new Long[]{whId, item.getItemId()});
+        }
+        if (demand.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> whIds = demand.keySet().stream().map(key -> keyIds.get(key)[0]).collect(Collectors.toSet());
+        Set<Long> itemIds = demand.keySet().stream().map(key -> keyIds.get(key)[1]).collect(Collectors.toSet());
+
+        Map<String, BigDecimal> available = new HashMap<>();
+        List<Inventory> stocks = inventoryMapper.selectList(new QueryWrapper<Inventory>()
+                .in("warehouse_id", whIds).in("item_id", itemIds));
+        for (Inventory stock : stocks) {
+            String key = stock.getWarehouseId() + ":" + stock.getItemId();
+            BigDecimal qty = nvl(stock.getQuantity()).subtract(nvl(stock.getReservedQuantity()));
+            if (qty.compareTo(BigDecimal.ZERO) < 0) {
+                qty = BigDecimal.ZERO;
+            }
+            available.merge(key, qty, BigDecimal::add);
+        }
+
+        Map<Long, BigDecimal> inTransit = new HashMap<>();
+        List<PurchaseOrder> ordersInTransit = purchaseOrderMapper.selectList(new QueryWrapper<PurchaseOrder>()
+                .in("status", 1, 2));
+        if (!ordersInTransit.isEmpty()) {
+            List<PoItem> poItems = poItemMapper.selectList(new QueryWrapper<PoItem>()
+                    .in("order_id", ordersInTransit.stream().map(PurchaseOrder::getId).toList()));
+            for (PoItem poItem : poItems) {
+                BigDecimal remain = nvl(poItem.getQuantity()).subtract(nvl(poItem.getReceivedQuantity()));
+                if (remain.compareTo(BigDecimal.ZERO) > 0) {
+                    inTransit.merge(poItem.getItemId(), remain, BigDecimal::add);
+                }
+            }
+        }
+
+        Map<Long, Item> itemMap = support.items(new ArrayList<>(itemIds));
+        Map<Long, Warehouse> warehouseMap = support.warehouses(new ArrayList<>(whIds));
+        List<OutboundShortageVO> result = new ArrayList<>();
+        for (Map.Entry<String, BigDecimal> entry : demand.entrySet()) {
+            Long[] ids = keyIds.get(entry.getKey());
+            BigDecimal remainingDemand = entry.getValue();
+            BigDecimal availableQty = available.getOrDefault(entry.getKey(), BigDecimal.ZERO);
+            BigDecimal shortage = remainingDemand.subtract(availableQty);
+            if (shortage.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            OutboundShortageVO vo = new OutboundShortageVO();
+            vo.setWarehouseId(ids[0]);
+            Warehouse warehouse = warehouseMap.get(ids[0]);
+            vo.setWarehouseName(warehouse == null ? null : warehouse.getWarehouseName());
+            vo.setItemId(ids[1]);
+            Item item = itemMap.get(ids[1]);
+            if (item != null) {
+                vo.setItemCode(item.getItemCode());
+                vo.setItemName(item.getItemName());
+                vo.setUnit(item.getUnit());
+                BigDecimal price = item.getPurchasePrice() != null
+                        ? item.getPurchasePrice() : item.getCostPrice();
+                vo.setReferencePrice(price == null ? BigDecimal.ZERO : price);
+            }
+            vo.setRemainingDemand(remainingDemand);
+            vo.setAvailableQuantity(availableQty);
+            vo.setInTransitQuantity(inTransit.getOrDefault(ids[1], BigDecimal.ZERO));
+            vo.setShortageQuantity(shortage);
+            result.add(vo);
+        }
+        result.sort(Comparator.comparing(OutboundShortageVO::getWarehouseId)
+                .thenComparing(OutboundShortageVO::getShortageQuantity, Comparator.reverseOrder()));
+        return result;
     }
 
     private void apply(OutboundOrder order, OutboundDTO dto) {
@@ -270,6 +434,7 @@ public class OutboundServiceImpl extends ServiceImpl<OutboundOrderMapper, Outbou
             row.setLocationId(dtoItem.getLocationId());
             row.setBatchNo(dtoItem.getBatchNo() == null ? "" : dtoItem.getBatchNo());
             row.setQuantity(dtoItem.getQuantity());
+            row.setShippedQuantity(BigDecimal.ZERO);
             BigDecimal cost = dtoItem.getUnitCost() == null ? BigDecimal.ZERO : dtoItem.getUnitCost();
             row.setUnitCost(cost);
             row.setAmount(cost.multiply(dtoItem.getQuantity()).setScale(2, RoundingMode.HALF_UP));
@@ -336,6 +501,11 @@ public class OutboundServiceImpl extends ServiceImpl<OutboundOrderMapper, Outbou
             itemVO.setLocationCode(location == null ? null : location.getLocationCode());
             itemVO.setBatchNo(item.getBatchNo());
             itemVO.setQuantity(item.getQuantity());
+            BigDecimal shipped = nvl(item.getShippedQuantity());
+            itemVO.setShippedQuantity(shipped);
+            BigDecimal remaining = nvl(item.getQuantity()).subtract(shipped);
+            itemVO.setRemainingQuantity(remaining.compareTo(BigDecimal.ZERO) < 0
+                    ? BigDecimal.ZERO : remaining);
             itemVO.setUnitCost(item.getUnitCost());
             itemVO.setAmount(item.getAmount());
             itemVO.setRemark(item.getRemark());

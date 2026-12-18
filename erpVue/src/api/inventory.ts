@@ -101,6 +101,8 @@ export interface OutboundItemVO {
   locationCode?: string
   batchNo?: string
   quantity: number
+  shippedQuantity?: number
+  remainingQuantity?: number
   unitCost?: number
   amount?: number
   remark?: string
@@ -213,6 +215,22 @@ export function pageOutbounds(params: Record<string, any>) {
 export function getOutbound(id: number) {
   return request.get<OutboundOrderVO>(`/inventory/outbounds/${id}`)
 }
+export interface OutboundShortageVO {
+  warehouseId: number
+  warehouseName?: string
+  itemId: number
+  itemCode?: string
+  itemName?: string
+  unit?: string
+  remainingDemand: number
+  availableQuantity: number
+  inTransitQuantity: number
+  shortageQuantity: number
+  referencePrice?: number
+}
+export function getOutboundShortage(params: Record<string, any> = {}) {
+  return request.get<OutboundShortageVO[]>('/inventory/outbounds/shortage', { params })
+}
 export function createOutbound(data: any) {
   return request.post<OutboundOrderVO>('/inventory/outbounds', data)
 }
@@ -222,8 +240,8 @@ export function updateOutbound(id: number, data: any) {
 export function deleteOutbound(id: number) {
   return request.delete<void>(`/inventory/outbounds/${id}`)
 }
-export function completeOutbound(id: number) {
-  return request.post<OutboundOrderVO>(`/inventory/outbounds/${id}/complete`)
+export function completeOutbound(id: number, data: any) {
+  return request.post<OutboundOrderVO>(`/inventory/outbounds/${id}/complete`, data)
 }
 export function cancelOutbound(id: number) {
   return request.post<OutboundOrderVO>(`/inventory/outbounds/${id}/cancel`)

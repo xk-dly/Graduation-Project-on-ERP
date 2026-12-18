@@ -25,6 +25,7 @@ public class OutboundOrderItem {
     private Long locationId;
     private String batchNo;
     private BigDecimal quantity;
+    private BigDecimal shippedQuantity;
     private BigDecimal unitCost;
     private BigDecimal amount;
     private String remark;

@@ -111,7 +111,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑采购申请' : '新增采购申请'" width="980px" destroy-on-close>
+    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑采购申请' : '新增采购申请'" width="min(1100px, 94vw)" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-row :gutter="16">
           <el-col :span="8">
@@ -164,14 +164,14 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="数量" width="120">
+        <el-table-column label="数量" width="155">
           <template #default="{ row }">
-            <el-input-number v-model="row.quantity" :min="0.0001" :precision="4" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.quantity" :min="0.0001" :precision="4" size="small" style="width: 100%" />
           </template>
         </el-table-column>
-        <el-table-column label="预估单价" width="130">
+        <el-table-column label="预估单价" width="155">
           <template #default="{ row }">
-            <el-input-number v-model="row.estimatedPrice" :min="0" :precision="4" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.estimatedPrice" :min="0" :precision="4" size="small" style="width: 100%" />
           </template>
         </el-table-column>
         <el-table-column label="预估金额" width="110" align="right">
@@ -183,7 +183,7 @@
         <el-table-column label="备注" min-width="120">
           <template #default="{ row }"><el-input v-model="row.remark" size="small" /></template>
         </el-table-column>
-        <el-table-column label="操作" width="70" align="center">
+        <el-table-column label="操作" width="80" align="center" fixed="right">
           <template #default="{ $index }">
             <el-button link type="danger" size="small" @click="form.items.splice($index, 1)">删除</el-button>
           </template>
@@ -196,7 +196,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="detailVisible" title="采购申请详情" width="900px" destroy-on-close>
+    <el-dialog v-model="detailVisible" title="采购申请详情" width="min(1100px, 94vw)" destroy-on-close>
       <el-descriptions :column="3" border size="small">
         <el-descriptions-item label="申请单号">{{ detail.requisitionNo }}</el-descriptions-item>
         <el-descriptions-item label="申请部门">{{ detail.deptName || '-' }}</el-descriptions-item>
@@ -276,7 +276,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
@@ -550,6 +550,34 @@ function flattenDept(nodes, result = []) {
   return result
 }
 
+function applyShortagePrefill() {
+  if (route.query.createFromShortage !== '1') return false
+  const raw = sessionStorage.getItem('erp_requisition_prefill')
+  sessionStorage.removeItem('erp_requisition_prefill')
+  if (!raw) return false
+  try {
+    const data = JSON.parse(raw)
+    if (!data.items?.length) return false
+    openCreate()
+    form.remark = data.remark || ''
+    form.items = data.items.map((item) => ({
+      key: detailKey++,
+      itemId: item.itemId,
+      quantity: Number(item.quantity || 0),
+      estimatedPrice: Number(item.estimatedPrice || 0),
+      purpose: item.purpose || '出库缺料预测',
+      remark: item.remark || '',
+    }))
+    ElMessage.info('已按缺料预测预填采购申请，请确认或编辑后点击保存创建')
+    return true
+  } catch (e) {
+    return false
+  }
+}
+watch(() => route.query.createFromShortage, (value) => {
+  if (value === '1') applyShortagePrefill()
+})
+
 onMounted(async () => {
   const [items, employees, depts, suppliers] = await Promise.all([
     pageItems({ page: 1, pageSize: 1000 }),
@@ -572,6 +600,7 @@ onMounted(async () => {
     label: `${item.supplierCode} - ${item.supplierName}`,
   }))
   load()
+  applyShortagePrefill()
 })
 </script>
 
