@@ -27,4 +27,6 @@ public interface WorkOrderService extends IService<WorkOrder> {
     WorkOrderVO cancelWorkOrder(Long id);
 
     OutboundOrderVO issueMaterials(Long id, Long warehouseId);
+
+    java.util.List<com.sistaaa.erp.production.vo.SalesShortageVO> salesShortage();
 }

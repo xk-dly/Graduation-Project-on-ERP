@@ -42,6 +42,12 @@ public class WorkOrderController {
         return Result.success(workOrderService.getWorkOrder(id));
     }
 
+    @GetMapping("/sales-shortage")
+    @RequiresPermission("production:workOrder:list")
+    public Result<java.util.List<com.sistaaa.erp.production.vo.SalesShortageVO>> salesShortage() {
+        return Result.success(workOrderService.salesShortage());
+    }
+
     @PostMapping
     @RequiresPermission("production:workOrder:add")
     @OperationLog(module = "生产管理", action = "新增生产工单")

@@ -249,3 +249,24 @@ export function getEquipmentOutput(params: Record<string, any>) {
 export function getEmployeeOutput(params: Record<string, any>) {
   return request.get<EmployeeOutputVO[]>('/production/statistics/employees', { params })
 }
+
+export interface SalesShortageVO {
+  salesOrderId: number
+  salesOrderNo: string
+  customerId?: number
+  customerName?: string
+  expectedDate?: string
+  itemId: number
+  itemCode?: string
+  itemName?: string
+  unit?: string
+  orderQuantity: number
+  shippedQuantity: number
+  orderedRemaining: number
+  availableStock: number
+  inProductionQuantity: number
+  suggestedQuantity: number
+}
+export function getSalesShortage() {
+  return request.get<SalesShortageVO[]>('/production/work-orders/sales-shortage')
+}

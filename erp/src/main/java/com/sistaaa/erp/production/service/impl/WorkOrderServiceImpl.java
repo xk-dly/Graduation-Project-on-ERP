@@ -32,8 +32,15 @@ import com.sistaaa.erp.production.mapper.WorkOrderMapper;
 import com.sistaaa.erp.production.mapper.WorkOrderMaterialMapper;
 import com.sistaaa.erp.production.service.ProductionSupport;
 import com.sistaaa.erp.production.service.WorkOrderService;
+import com.sistaaa.erp.production.vo.SalesShortageVO;
 import com.sistaaa.erp.production.vo.WorkOrderMaterialVO;
 import com.sistaaa.erp.production.vo.WorkOrderVO;
+import com.sistaaa.erp.sales.entity.Customer;
+import com.sistaaa.erp.sales.entity.SalesOrder;
+import com.sistaaa.erp.sales.entity.SoItem;
+import com.sistaaa.erp.sales.mapper.CustomerMapper;
+import com.sistaaa.erp.sales.mapper.SalesOrderMapper;
+import com.sistaaa.erp.sales.mapper.SoItemMapper;
 import com.sistaaa.erp.security.LoginUser;
 import com.sistaaa.erp.security.LoginUserContext;
 import com.sistaaa.erp.system.entity.SysDept;
@@ -70,6 +77,9 @@ public class WorkOrderServiceImpl extends ServiceImpl<WorkOrderMapper, WorkOrder
     private final InventoryService inventoryService;
     private final InventorySupport inventorySupport;
     private final OutboundService outboundService;
+    private final SalesOrderMapper salesOrderMapper;
+    private final SoItemMapper soItemMapper;
+    private final CustomerMapper customerMapper;
 
     public WorkOrderServiceImpl(WorkOrderMaterialMapper materialMapper,
                                 WorkOrderCompletionMapper completionMapper,
@@ -80,7 +90,10 @@ public class WorkOrderServiceImpl extends ServiceImpl<WorkOrderMapper, WorkOrder
                                 ProductionSupport support,
                                 InventoryService inventoryService,
                                 InventorySupport inventorySupport,
-                                OutboundService outboundService) {
+                                OutboundService outboundService,
+                                SalesOrderMapper salesOrderMapper,
+                                SoItemMapper soItemMapper,
+                                CustomerMapper customerMapper) {
         this.materialMapper = materialMapper;
         this.completionMapper = completionMapper;
         this.reportMapper = reportMapper;
@@ -91,6 +104,9 @@ public class WorkOrderServiceImpl extends ServiceImpl<WorkOrderMapper, WorkOrder
         this.inventoryService = inventoryService;
         this.inventorySupport = inventorySupport;
         this.outboundService = outboundService;
+        this.salesOrderMapper = salesOrderMapper;
+        this.soItemMapper = soItemMapper;
+        this.customerMapper = customerMapper;
     }
 
     @Override
@@ -391,6 +407,96 @@ public class WorkOrderServiceImpl extends ServiceImpl<WorkOrderMapper, WorkOrder
             row.setRemark("BOM 展开");
             materialMapper.insert(row);
         }
+    }
+
+    @Override
+    public List<SalesShortageVO> salesShortage() {
+        List<SalesOrder> salesOrders = salesOrderMapper.selectList(new QueryWrapper<SalesOrder>()
+                .in("status", 1, 2).orderByDesc("id"));
+        if (salesOrders.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, SalesOrder> orderMap = salesOrders.stream()
+                .collect(Collectors.toMap(SalesOrder::getId, order -> order, (a, b) -> a));
+        List<SoItem> soItems = soItemMapper.selectList(new QueryWrapper<SoItem>()
+                .in("order_id", orderMap.keySet()));
+        if (soItems.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> itemIds = soItems.stream().map(SoItem::getItemId).collect(Collectors.toSet());
+        Map<Long, Item> itemMap = support.items(new ArrayList<>(itemIds));
+
+        Map<Long, BigDecimal> availableByItem = new HashMap<>();
+        for (Long itemId : itemIds) {
+            BigDecimal sum = inventoryService.listStock(null, itemId).stream()
+                    .map(InventoryVO::getAvailableQuantity)
+                    .map(this::nvl)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            availableByItem.put(itemId, sum);
+        }
+
+        List<WorkOrder> activeOrders = list(new QueryWrapper<WorkOrder>().in("status", 0, 1, 2));
+        Map<Long, BigDecimal[]> completionStats = completionStats(activeOrders.stream()
+                .map(WorkOrder::getId).collect(Collectors.toSet()));
+        Map<Long, BigDecimal> inProductionByProduct = new HashMap<>();
+        for (WorkOrder workOrder : activeOrders) {
+            BigDecimal[] stats = completionStats.get(workOrder.getId());
+            BigDecimal completed = stats == null ? BigDecimal.ZERO : stats[0];
+            BigDecimal remain = nvl(workOrder.getQuantity()).subtract(nvl(completed));
+            if (remain.compareTo(BigDecimal.ZERO) > 0) {
+                inProductionByProduct.merge(workOrder.getProductId(), remain, BigDecimal::add);
+            }
+        }
+
+        Set<Long> customerIds = salesOrders.stream().map(SalesOrder::getCustomerId)
+                .filter(java.util.Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> customerNames = new HashMap<>();
+        if (!customerIds.isEmpty()) {
+            for (Customer customer : customerMapper.selectBatchIds(customerIds)) {
+                customerNames.put(customer.getId(), customer.getCustomerName());
+            }
+        }
+
+        List<SalesShortageVO> result = new ArrayList<>();
+        for (SoItem soItem : soItems) {
+            SalesOrder order = orderMap.get(soItem.getOrderId());
+            if (order == null) {
+                continue;
+            }
+            BigDecimal ordered = nvl(soItem.getQuantity());
+            BigDecimal shipped = nvl(soItem.getShippedQuantity());
+            BigDecimal remain = ordered.subtract(shipped);
+            if (remain.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            BigDecimal available = availableByItem.getOrDefault(soItem.getItemId(), BigDecimal.ZERO);
+            BigDecimal inProduction = inProductionByProduct.getOrDefault(soItem.getItemId(), BigDecimal.ZERO);
+            BigDecimal suggested = remain.subtract(available).subtract(inProduction);
+            if (suggested.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            SalesShortageVO vo = new SalesShortageVO();
+            vo.setSalesOrderId(order.getId());
+            vo.setSalesOrderNo(order.getOrderNo());
+            vo.setCustomerId(order.getCustomerId());
+            vo.setCustomerName(customerNames.get(order.getCustomerId()));
+            vo.setExpectedDate(order.getExpectedDate());
+            vo.setItemId(soItem.getItemId());
+            Item item = itemMap.get(soItem.getItemId());
+            if (item != null) {
+                vo.setItemCode(item.getItemCode());
+                vo.setItemName(item.getItemName());
+                vo.setUnit(item.getUnit());
+            }
+            vo.setOrderQuantity(ordered);
+            vo.setShippedQuantity(shipped);
+            vo.setOrderedRemaining(remain);
+            vo.setAvailableStock(available);
+            vo.setInProductionQuantity(inProduction);
+            vo.setSuggestedQuantity(suggested);
+            result.add(vo);
+        }
+        return result;
     }
 
     private Map<Long, BigDecimal[]> completionStats(Set<Long> workOrderIds) {

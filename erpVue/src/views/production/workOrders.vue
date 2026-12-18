@@ -139,7 +139,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑生产工单' : '新增生产工单'" width="860px" destroy-on-close>
+    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑生产工单' : '新增生产工单'" width="min(1000px, 94vw)" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="105px">
         <el-row :gutter="16">
           <el-col :span="12">
@@ -158,7 +158,7 @@
           </el-col>
           <el-col :span="8">
             <el-form-item label="计划产量" prop="quantity">
-              <el-input-number v-model="form.quantity" :min="0.0001" :precision="4" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.quantity" :min="0.0001" :precision="4" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="8">
@@ -206,6 +206,10 @@
           </el-col>
         </el-row>
       </el-form>
+      <div class="quick-fill-bar">
+        <span>可按已确认/部分发货销售订单的缺货情况自动带入产品与建议生产数量</span>
+        <el-button size="small" type="primary" plain @click="openSalesShortage">按销售订单填充</el-button>
+      </div>
       <el-alert
         type="info"
         :closable="false"
@@ -218,7 +222,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="detailVisible" title="生产工单详情" width="1060px" destroy-on-close>
+    <el-dialog v-model="detailVisible" title="生产工单详情" width="min(1200px, 94vw)" destroy-on-close>
       <el-descriptions :column="4" border size="small">
         <el-descriptions-item label="工单号">{{ detail.orderNo }}</el-descriptions-item>
         <el-descriptions-item label="产品">{{ detail.productCode }} - {{ detail.productName }}</el-descriptions-item>
@@ -281,6 +285,50 @@
         <el-button type="primary" :loading="submitting" @click="submitIssue">生成领料单</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="salesShortageVisible" title="按销售订单缺货填充" width="min(1200px, 94vw)" destroy-on-close append-to-body>
+      <p class="issue-tip">
+        缺货数量 = 订单未发数量 − 可用成品库存 − 在制未完工数量（待下达/已下达/生产中），仅列出建议生产数量大于 0 的已确认/部分发货销售订单行。
+      </p>
+      <el-table
+        v-loading="salesShortageLoading"
+        :data="salesShortageRows"
+        border
+        size="small"
+        empty-text="当前没有缺货的销售订单行"
+      >
+        <el-table-column prop="salesOrderNo" label="销售订单" width="130" />
+        <el-table-column prop="customerName" label="客户" min-width="110" />
+        <el-table-column prop="itemCode" label="产品编码" width="105" />
+        <el-table-column prop="itemName" label="产品名称" min-width="110" />
+        <el-table-column prop="unit" label="单位" width="70" />
+        <el-table-column label="订单数量" width="100" align="right">
+          <template #default="{ row }">{{ qty(row.orderQuantity) }}</template>
+        </el-table-column>
+        <el-table-column label="已发货" width="85" align="right">
+          <template #default="{ row }">{{ qty(row.shippedQuantity) }}</template>
+        </el-table-column>
+        <el-table-column label="可用成品库存" width="95" align="right">
+          <template #default="{ row }">{{ qty(row.availableStock) }}</template>
+        </el-table-column>
+        <el-table-column label="在制未完工" width="95" align="right">
+          <template #default="{ row }">{{ qty(row.inProductionQuantity) }}</template>
+        </el-table-column>
+        <el-table-column label="建议生产数量" width="115" align="right">
+          <template #default="{ row }">
+            <b class="suggest-qty">{{ qty(row.suggestedQuantity) }}</b>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="85" align="center" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="fillFromShortage(row)">填充</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="salesShortageVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -294,6 +342,7 @@ import {
   createWorkOrder,
   deleteWorkOrder,
   getWorkOrder,
+  getSalesShortage,
   issueMaterials,
   pageWorkOrders,
   releaseWorkOrder,
@@ -517,6 +566,29 @@ async function submitIssue() {
   }
 }
 
+const salesShortageVisible = ref(false)
+const salesShortageLoading = ref(false)
+const salesShortageRows = ref([])
+async function openSalesShortage() {
+  salesShortageVisible.value = true
+  salesShortageLoading.value = true
+  try {
+    salesShortageRows.value = await getSalesShortage()
+  } finally {
+    salesShortageLoading.value = false
+  }
+}
+function fillFromShortage(row) {
+  form.productId = row.itemId
+  form.bomId = null
+  form.quantity = Number(row.suggestedQuantity || 0)
+  if (!form.remark) {
+    form.remark = `来源销售订单 ${row.salesOrderNo}`
+  }
+  salesShortageVisible.value = false
+  ElMessage.success('已填充产品与建议生产数量，可调整后保存')
+}
+
 onMounted(async () => {
   const [items, boms, employees, warehouses, depts] = await Promise.all([
     pageItems({ page: 1, pageSize: 1000 }),
@@ -584,5 +656,19 @@ onMounted(async () => {
   color: var(--txt-secondary);
   font-size: 13px;
   line-height: 1.6;
+}
+.quick-fill-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background: var(--primary-bg);
+  color: var(--txt-secondary);
+  font-size: 13px;
+}
+.suggest-qty {
+  color: var(--danger);
 }
 </style>
