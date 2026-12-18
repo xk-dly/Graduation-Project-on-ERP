@@ -77,6 +77,7 @@
 28_seed_production_permissions.sql
 29_seed_finance_permissions.sql
 30_seed_sales_permissions.sql
+31_outbound_partial.sql
 ```
 
 > `23b_active_code_unique_remaining.sql` 仅用于修复历史库，新库无需执行。
