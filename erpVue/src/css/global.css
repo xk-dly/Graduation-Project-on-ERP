@@ -214,7 +214,11 @@ a:hover {
 }
 
 /* ── Dialog ── */
+:root {
+  --el-dialog-margin-top: 6vh;
+}
 .el-dialog {
+  max-width: 94vw;
   border-radius: var(--radius-xl) !important;
   box-shadow: var(--shadow-dialog) !important;
 }
@@ -229,10 +233,20 @@ a:hover {
 }
 .el-dialog__body {
   padding: 20px 24px !important;
+  max-height: 68vh;
+  overflow-y: auto;
 }
 .el-dialog__footer {
   padding: 0 24px 20px !important;
   border-top: none !important;
+}
+/* 弹窗内明细表格：步进按钮靠右，避免挤压数字 */
+.el-dialog .el-table .el-input-number {
+  width: 100%;
+}
+.el-dialog .el-table .el-input-number.is-controls-right .el-input__wrapper {
+  padding-left: 6px;
+  padding-right: 28px;
 }
 
 /* ── Form ── */

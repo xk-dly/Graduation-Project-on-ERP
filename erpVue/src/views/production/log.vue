@@ -28,13 +28,13 @@
 
     <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑记录' : '新增记录'" width="550px">
       <el-form :model="form" label-width="110px">
-        <el-form-item label="员工ID"><el-input-number v-model="form.employeeId" :min="1" /></el-form-item>
-        <el-form-item label="工单ID"><el-input-number v-model="form.orderId" :min="1" /></el-form-item>
-        <el-form-item label="设备ID"><el-input-number v-model="form.equipmentId" :min="1" /></el-form-item>
-        <el-form-item label="产品ID"><el-input-number v-model="form.productId" :min="1" /></el-form-item>
-        <el-form-item label="产量"><el-input-number v-model="form.quantity" :min="0" /></el-form-item>
-        <el-form-item label="合格率(%)"><el-input-number v-model="form.qualityRate" :min="0" :max="100" :precision="2" /></el-form-item>
-        <el-form-item label="工时(h)"><el-input-number v-model="form.workHours" :min="0" :precision="2" /></el-form-item>
+        <el-form-item label="员工ID"><el-input-number controls-position="right" v-model="form.employeeId" :min="1" /></el-form-item>
+        <el-form-item label="工单ID"><el-input-number controls-position="right" v-model="form.orderId" :min="1" /></el-form-item>
+        <el-form-item label="设备ID"><el-input-number controls-position="right" v-model="form.equipmentId" :min="1" /></el-form-item>
+        <el-form-item label="产品ID"><el-input-number controls-position="right" v-model="form.productId" :min="1" /></el-form-item>
+        <el-form-item label="产量"><el-input-number controls-position="right" v-model="form.quantity" :min="0" /></el-form-item>
+        <el-form-item label="合格率(%)"><el-input-number controls-position="right" v-model="form.qualityRate" :min="0" :max="100" :precision="2" /></el-form-item>
+        <el-form-item label="工时(h)"><el-input-number controls-position="right" v-model="form.workHours" :min="0" :precision="2" /></el-form-item>
         <el-form-item label="备注"><el-input v-model="form.remark" type="textarea" /></el-form-item>
       </el-form>
       <template #footer>

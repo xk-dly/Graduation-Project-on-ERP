@@ -134,7 +134,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="editVisible" title="盘点明细录入" width="1040px" destroy-on-close>
+    <el-dialog v-model="editVisible" title="盘点明细录入" width="min(1100px, 94vw)" destroy-on-close>
       <el-descriptions :column="4" border size="small">
         <el-descriptions-item label="盘点单号">{{ editData.countNo }}</el-descriptions-item>
         <el-descriptions-item label="仓库">{{ editData.warehouseName }}</el-descriptions-item>
@@ -151,7 +151,7 @@
         </el-table-column>
         <el-table-column label="实盘数量" width="140">
           <template #default="{ row }">
-            <el-input-number v-model="row.actualQuantity" :min="0" :precision="4" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.actualQuantity" :min="0" :precision="4" size="small" style="width: 100%" />
           </template>
         </el-table-column>
         <el-table-column label="差异" width="110" align="right">
@@ -159,9 +159,9 @@
             <span :class="{ danger: diffQty(row) < 0, success: diffQty(row) > 0 }">{{ qty(diffQty(row)) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="单位成本" width="130">
+        <el-table-column label="单位成本" width="150">
           <template #default="{ row }">
-            <el-input-number v-model="row.unitCost" :min="0" :precision="4" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.unitCost" :min="0" :precision="4" size="small" style="width: 100%" />
           </template>
         </el-table-column>
         <el-table-column label="差异金额" width="110" align="right">
@@ -177,7 +177,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="detailVisible" title="盘点单详情" width="960px" destroy-on-close>
+    <el-dialog v-model="detailVisible" title="盘点单详情" width="min(1100px, 94vw)" destroy-on-close>
       <el-descriptions :column="4" border size="small">
         <el-descriptions-item label="盘点单号">{{ detail.countNo }}</el-descriptions-item>
         <el-descriptions-item label="仓库">{{ detail.warehouseName }}</el-descriptions-item>

@@ -101,7 +101,7 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="金额" prop="amount">
-              <el-input-number v-model="form.amount" :min="0.01" :precision="2" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.amount" :min="0.01" :precision="2" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">

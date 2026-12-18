@@ -83,7 +83,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑报工' : '新增报工'" width="720px" destroy-on-close>
+    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑报工' : '新增报工'" width="min(920px, 94vw)" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-row :gutter="16">
           <el-col :span="12">
@@ -121,22 +121,22 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="良品数量">
-              <el-input-number v-model="form.goodQuantity" :min="0" :precision="4" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.goodQuantity" :min="0" :precision="4" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="废品数量">
-              <el-input-number v-model="form.badQuantity" :min="0" :precision="4" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.badQuantity" :min="0" :precision="4" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="实际工时">
-              <el-input-number v-model="form.workHours" :min="0" :precision="2" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.workHours" :min="0" :precision="2" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="工时单价">
-              <el-input-number v-model="form.hourRate" :min="0" :precision="4" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.hourRate" :min="0" :precision="4" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">

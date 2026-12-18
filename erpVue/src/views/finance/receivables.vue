@@ -116,7 +116,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="应收金额" prop="amount">
-          <el-input-number v-model="form.amount" :min="0.01" :precision="2" style="width: 100%" />
+          <el-input-number controls-position="right" v-model="form.amount" :min="0.01" :precision="2" style="width: 100%" />
         </el-form-item>
         <el-form-item label="到期日期">
           <el-date-picker v-model="form.dueDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
@@ -149,7 +149,7 @@
       </el-descriptions>
       <el-form ref="receiveFormRef" :model="receiveForm" :rules="receiveRules" label-width="100px">
         <el-form-item label="收款金额" prop="amount">
-          <el-input-number v-model="receiveForm.amount" :min="0.01" :max="Number(receiveRow.balanceAmount || 0)" :precision="2" style="width: 100%" />
+          <el-input-number controls-position="right" v-model="receiveForm.amount" :min="0.01" :max="Number(receiveRow.balanceAmount || 0)" :precision="2" style="width: 100%" />
         </el-form-item>
         <el-form-item label="收款日期" prop="paymentDate">
           <el-date-picker v-model="receiveForm.paymentDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />

@@ -99,7 +99,7 @@
     <el-dialog
       v-model="dialogVisible"
       :title="isEdit ? '编辑 BOM' : '新增 BOM'"
-      width="900px"
+      width="min(1100px, 94vw)"
       destroy-on-close
     >
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
@@ -128,7 +128,7 @@
           </el-col>
           <el-col :span="8">
             <el-form-item label="产出数量">
-              <el-input-number v-model="form.outputQty" :min="0" :precision="4" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.outputQty" :min="0" :precision="4" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="8">
@@ -193,14 +193,14 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="用量" width="110">
+        <el-table-column label="用量" width="140">
           <template #default="{ row }">
-            <el-input-number v-model="row.quantity" :min="0" :precision="4" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.quantity" :min="0" :precision="4" size="small" style="width: 100%" />
           </template>
         </el-table-column>
-        <el-table-column label="损耗率%" width="110">
+        <el-table-column label="损耗率%" width="140">
           <template #default="{ row }">
-            <el-input-number v-model="row.lossRate" :min="0" :precision="2" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.lossRate" :min="0" :precision="2" size="small" style="width: 100%" />
           </template>
         </el-table-column>
         <el-table-column label="工序" width="180">
@@ -220,7 +220,7 @@
             <el-input v-model="row.remark" size="small" />
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="80" align="center">
+        <el-table-column label="操作" width="80" align="center" fixed="right">
           <template #default="{ $index }">
             <el-button link type="danger" size="small" @click="removeDetail($index)">删除</el-button>
           </template>
@@ -233,7 +233,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="compareVisible" title="BOM 版本对比" width="900px" destroy-on-close>
+    <el-dialog v-model="compareVisible" title="BOM 版本对比" width="min(1100px, 94vw)" destroy-on-close>
       <div class="compare-bar">
         <el-select v-model="compareA" filterable placeholder="选择版本 A" style="width: 260px">
           <el-option v-for="item in bomOptions" :key="item.value" :label="item.label" :value="item.value" />

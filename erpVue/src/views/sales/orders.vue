@@ -123,7 +123,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑销售订单' : '新增销售订单'" width="960px" destroy-on-close>
+    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑销售订单' : '新增销售订单'" width="min(1180px, 94vw)" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-row :gutter="16">
           <el-col :span="8">
@@ -176,47 +176,47 @@
         <el-button size="small" type="primary" plain @click="addDetail">添加物料</el-button>
       </div>
       <el-table :data="form.items" border size="small" row-key="key">
-        <el-table-column label="物料" min-width="220">
+        <el-table-column label="物料" min-width="180">
           <template #default="{ row }">
             <el-select v-model="row.itemId" filterable style="width: 100%">
               <el-option v-for="item in itemOptions" :key="item.value" :label="item.label" :value="item.value" />
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="数量" width="120">
+        <el-table-column label="数量" width="150">
           <template #default="{ row }">
-            <el-input-number v-model="row.quantity" :min="0.0001" :precision="4" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.quantity" :min="0.0001" :precision="4" size="small" style="width: 100%" />
           </template>
         </el-table-column>
-        <el-table-column label="单价" width="130">
+        <el-table-column label="单价" width="150">
           <template #default="{ row }">
-            <el-input-number v-model="row.unitPrice" :min="0" :precision="4" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.unitPrice" :min="0" :precision="4" size="small" style="width: 100%" />
           </template>
         </el-table-column>
-        <el-table-column label="金额" width="120" align="right">
+        <el-table-column label="金额" width="100" align="right">
           <template #default="{ row }">{{ money((row.quantity || 0) * (row.unitPrice || 0)) }}</template>
         </el-table-column>
-        <el-table-column label="预估成本" width="110" align="right">
+        <el-table-column label="预估成本" width="100" align="right">
           <template #default="{ $index }">
             <el-tooltip :content="lineAt($index).note || '按 BOM 成本估算'" placement="top">
               <span>{{ money(lineAt($index).estimatedCost) }}</span>
             </el-tooltip>
           </template>
         </el-table-column>
-        <el-table-column label="预估毛利" width="110" align="right">
+        <el-table-column label="预估毛利" width="100" align="right">
           <template #default="{ $index }">
             <span :class="marginClass(lineAt($index).grossMarginRate)">{{ money(lineAt($index).grossProfit) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="毛利率" width="90" align="right">
+        <el-table-column label="毛利率" width="80" align="right">
           <template #default="{ $index }">
             <span :class="marginClass(lineAt($index).grossMarginRate)">{{ rateText(lineAt($index).grossMarginRate) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="备注" min-width="140">
+        <el-table-column label="备注" min-width="130">
           <template #default="{ row }"><el-input v-model="row.remark" size="small" /></template>
         </el-table-column>
-        <el-table-column label="操作" width="70" align="center">
+        <el-table-column label="操作" width="80" align="center" fixed="right">
           <template #default="{ $index }">
             <el-button link type="danger" size="small" @click="form.items.splice($index, 1)">删除</el-button>
           </template>
@@ -243,7 +243,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="detailVisible" title="销售订单详情" width="900px" destroy-on-close>
+    <el-dialog v-model="detailVisible" title="销售订单详情" width="min(1100px, 94vw)" destroy-on-close>
       <el-descriptions :column="4" border size="small">
         <el-descriptions-item label="销售单号">{{ detail.orderNo }}</el-descriptions-item>
         <el-descriptions-item label="客户">{{ detail.customerName }}</el-descriptions-item>
@@ -282,7 +282,7 @@
       </el-table>
     </el-dialog>
 
-    <el-dialog v-model="shipVisible" title="销售订单发货" width="720px" destroy-on-close>
+    <el-dialog v-model="shipVisible" title="销售订单发货" width="min(760px, 94vw)" destroy-on-close>
       <el-descriptions :column="2" border size="small" style="margin-bottom: 14px">
         <el-descriptions-item label="销售单号">{{ shipOrder.orderNo }}</el-descriptions-item>
         <el-descriptions-item label="客户">{{ shipOrder.customerName }}</el-descriptions-item>
@@ -298,7 +298,7 @@
         </el-table-column>
         <el-table-column label="本次发货" width="150">
           <template #default="{ row }">
-            <el-input-number
+            <el-input-number controls-position="right"
               v-model="row.shipQty"
               :min="0"
               :max="Number(row.quantity || 0) - Number(row.shippedQuantity || 0)"

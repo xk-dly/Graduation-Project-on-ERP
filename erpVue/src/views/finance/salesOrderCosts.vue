@@ -80,7 +80,7 @@
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="收入金额">
-              <el-input-number v-model="form.revenueAmount" :min="0" :precision="2" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.revenueAmount" :min="0" :precision="2" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -90,17 +90,17 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="材料成本">
-              <el-input-number v-model="form.materialCost" :min="0" :precision="2" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.materialCost" :min="0" :precision="2" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="人工成本">
-              <el-input-number v-model="form.laborCost" :min="0" :precision="2" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.laborCost" :min="0" :precision="2" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="制造费用">
-              <el-input-number v-model="form.overheadCost" :min="0" :precision="2" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.overheadCost" :min="0" :precision="2" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">

@@ -107,7 +107,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑入库单' : '新增入库单'" width="980px" destroy-on-close>
+    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑入库单' : '新增入库单'" width="min(1100px, 94vw)" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-row :gutter="16">
           <el-col :span="8">
@@ -171,20 +171,20 @@
         <el-table-column label="批次" width="110">
           <template #default="{ row }"><el-input v-model="row.batchNo" size="small" /></template>
         </el-table-column>
-        <el-table-column label="数量" width="120">
+        <el-table-column label="数量" width="140">
           <template #default="{ row }">
-            <el-input-number v-model="row.quantity" :min="0.0001" :precision="4" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.quantity" :min="0.0001" :precision="4" size="small" style="width: 100%" />
           </template>
         </el-table-column>
-        <el-table-column label="单位成本" width="130">
+        <el-table-column label="单位成本" width="150">
           <template #default="{ row }">
-            <el-input-number v-model="row.unitCost" :min="0" :precision="4" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.unitCost" :min="0" :precision="4" size="small" style="width: 100%" />
           </template>
         </el-table-column>
         <el-table-column label="金额" width="110" align="right">
           <template #default="{ row }">{{ money((row.quantity || 0) * (row.unitCost || 0)) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="70" align="center">
+        <el-table-column label="操作" width="80" align="center" fixed="right">
           <template #default="{ $index }">
             <el-button link type="danger" size="small" @click="form.items.splice($index, 1)">删除</el-button>
           </template>
@@ -197,7 +197,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="detailVisible" title="入库单详情" width="900px" destroy-on-close>
+    <el-dialog v-model="detailVisible" title="入库单详情" width="min(1100px, 94vw)" destroy-on-close>
       <el-descriptions :column="3" border size="small">
         <el-descriptions-item label="入库单号">{{ detail.inboundNo }}</el-descriptions-item>
         <el-descriptions-item label="类型">{{ detail.inboundTypeText }}</el-descriptions-item>

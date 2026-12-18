@@ -90,7 +90,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="价格" prop="price">
-          <el-input-number v-model="form.price" :min="0" :precision="4" style="width: 100%" />
+          <el-input-number controls-position="right" v-model="form.price" :min="0" :precision="4" style="width: 100%" />
         </el-form-item>
         <el-form-item label="币种">
           <el-input v-model="form.currency" placeholder="CNY" />

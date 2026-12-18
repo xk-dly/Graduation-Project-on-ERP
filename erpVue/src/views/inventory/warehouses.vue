@@ -28,8 +28,8 @@
         <el-form-item label="仓库编码"><el-input v-model="form.warehouseCode" /></el-form-item>
         <el-form-item label="仓库名称"><el-input v-model="form.warehouseName" /></el-form-item>
         <el-form-item label="位置"><el-input v-model="form.location" /></el-form-item>
-        <el-form-item label="管理员ID"><el-input-number v-model="form.managerId" :min="1" /></el-form-item>
-        <el-form-item label="容量"><el-input-number v-model="form.capacity" :min="0" /></el-form-item>
+        <el-form-item label="管理员ID"><el-input-number controls-position="right" v-model="form.managerId" :min="1" /></el-form-item>
+        <el-form-item label="容量"><el-input-number controls-position="right" v-model="form.capacity" :min="0" /></el-form-item>
         <el-form-item label="状态"><el-switch v-model="form.status" :active-value="1" :inactive-value="0" /></el-form-item>
       </el-form>
       <template #footer>

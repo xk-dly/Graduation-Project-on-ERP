@@ -101,7 +101,7 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="角色层级" prop="roleLevel">
-              <el-input-number v-model="form.roleLevel" :min="1" :max="99" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.roleLevel" :min="1" :max="99" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -123,7 +123,7 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="排序">
-              <el-input-number v-model="form.sortOrder" :min="0" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.sortOrder" :min="0" style="width: 100%" />
             </el-form-item>
           </el-col>
         </el-row>

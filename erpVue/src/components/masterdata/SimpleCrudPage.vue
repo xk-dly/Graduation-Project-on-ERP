@@ -142,7 +142,7 @@
             :rows="2"
             :placeholder="field.placeholder"
           />
-          <el-input-number
+          <el-input-number controls-position="right"
             v-else-if="field.type === 'number'"
             v-model="form[field.prop]"
             :min="field.min"

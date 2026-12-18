@@ -110,7 +110,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑到货验收' : '登记到货'" width="1000px" destroy-on-close>
+    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑到货验收' : '登记到货'" width="min(1100px, 94vw)" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-row :gutter="16">
           <el-col :span="8">
@@ -161,9 +161,9 @@
         <el-table-column label="已收数量" width="100" align="right">
           <template #default="{ row }">{{ row.receivedQuantity || 0 }}</template>
         </el-table-column>
-        <el-table-column label="到货数量" width="130">
+        <el-table-column label="到货数量" width="150">
           <template #default="{ row }">
-            <el-input-number
+            <el-input-number controls-position="right"
               v-model="row.receivedQty"
               :min="0"
               :precision="4"
@@ -173,14 +173,14 @@
             />
           </template>
         </el-table-column>
-        <el-table-column label="合格数量" width="130">
+        <el-table-column label="合格数量" width="150">
           <template #default="{ row }">
-            <el-input-number v-model="row.qualifiedQty" :min="0" :precision="4" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.qualifiedQty" :min="0" :precision="4" size="small" style="width: 100%" />
           </template>
         </el-table-column>
-        <el-table-column label="不合格数量" width="130">
+        <el-table-column label="不合格数量" width="150">
           <template #default="{ row }">
-            <el-input-number v-model="row.rejectedQty" :min="0" :precision="4" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.rejectedQty" :min="0" :precision="4" size="small" style="width: 100%" />
           </template>
         </el-table-column>
         <el-table-column label="备注" min-width="140">
@@ -194,7 +194,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="detailVisible" title="到货验收详情" width="960px" destroy-on-close>
+    <el-dialog v-model="detailVisible" title="到货验收详情" width="min(1180px, 94vw)" destroy-on-close>
       <el-descriptions :column="3" border size="small">
         <el-descriptions-item label="验收单号">{{ detail.receiptNo }}</el-descriptions-item>
         <el-descriptions-item label="采购单号">{{ detail.orderNo }}</el-descriptions-item>

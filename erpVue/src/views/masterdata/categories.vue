@@ -84,7 +84,7 @@
           <el-input v-model="form.categoryName" />
         </el-form-item>
         <el-form-item label="排序">
-          <el-input-number v-model="form.sortOrder" :min="0" style="width: 100%" />
+          <el-input-number controls-position="right" v-model="form.sortOrder" :min="0" style="width: 100%" />
         </el-form-item>
         <el-form-item label="状态">
           <el-switch v-model="form.status" :active-value="1" :inactive-value="0" />

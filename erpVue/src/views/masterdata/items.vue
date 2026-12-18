@@ -202,22 +202,22 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="参考采购价">
-              <el-input-number v-model="form.purchasePrice" :min="0" :precision="4" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.purchasePrice" :min="0" :precision="4" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="参考销售价">
-              <el-input-number v-model="form.salePrice" :min="0" :precision="4" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.salePrice" :min="0" :precision="4" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="当前成本">
-              <el-input-number v-model="form.costPrice" :min="0" :precision="4" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.costPrice" :min="0" :precision="4" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="安全库存">
-              <el-input-number v-model="form.safetyStock" :min="0" :precision="4" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.safetyStock" :min="0" :precision="4" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">

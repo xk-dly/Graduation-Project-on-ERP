@@ -26,17 +26,17 @@
 
     <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑成本' : '新增成本'" width="600px">
       <el-form :model="form" label-width="120px">
-        <el-form-item label="订单ID"><el-input-number v-model="form.orderId" :min="1" /></el-form-item>
+        <el-form-item label="订单ID"><el-input-number controls-position="right" v-model="form.orderId" :min="1" /></el-form-item>
         <el-form-item label="订单类型">
           <el-select v-model="form.orderType"><el-option value="sales" label="销售" /><el-option value="purchase" label="采购" /></el-select>
         </el-form-item>
-        <el-form-item label="预计成本"><el-input-number v-model="form.estimatedCost" :min="0" :precision="2" /></el-form-item>
-        <el-form-item label="实际成本"><el-input-number v-model="form.actualCost" :min="0" :precision="2" /></el-form-item>
-        <el-form-item label="材料成本"><el-input-number v-model="form.materialCost" :min="0" :precision="2" /></el-form-item>
-        <el-form-item label="人工成本"><el-input-number v-model="form.laborCost" :min="0" :precision="2" /></el-form-item>
-        <el-form-item label="设备损耗"><el-input-number v-model="form.equipmentCost" :min="0" :precision="2" /></el-form-item>
-        <el-form-item label="间接费用"><el-input-number v-model="form.overheadCost" :min="0" :precision="2" /></el-form-item>
-        <el-form-item label="利润率(%)"><el-input-number v-model="form.profitMargin" :min="0" :precision="2" /></el-form-item>
+        <el-form-item label="预计成本"><el-input-number controls-position="right" v-model="form.estimatedCost" :min="0" :precision="2" /></el-form-item>
+        <el-form-item label="实际成本"><el-input-number controls-position="right" v-model="form.actualCost" :min="0" :precision="2" /></el-form-item>
+        <el-form-item label="材料成本"><el-input-number controls-position="right" v-model="form.materialCost" :min="0" :precision="2" /></el-form-item>
+        <el-form-item label="人工成本"><el-input-number controls-position="right" v-model="form.laborCost" :min="0" :precision="2" /></el-form-item>
+        <el-form-item label="设备损耗"><el-input-number controls-position="right" v-model="form.equipmentCost" :min="0" :precision="2" /></el-form-item>
+        <el-form-item label="间接费用"><el-input-number controls-position="right" v-model="form.overheadCost" :min="0" :precision="2" /></el-form-item>
+        <el-form-item label="利润率(%)"><el-input-number controls-position="right" v-model="form.profitMargin" :min="0" :precision="2" /></el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>

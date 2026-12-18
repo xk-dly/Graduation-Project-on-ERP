@@ -106,7 +106,7 @@
     </el-card>
 
     <!-- 智能排班 -->
-    <el-dialog v-model="generateVisible" title="智能排班" width="980px" destroy-on-close>
+    <el-dialog v-model="generateVisible" title="智能排班" width="min(1100px, 94vw)" destroy-on-close>
       <el-form inline :model="genForm">
         <el-form-item label="日期范围">
           <el-date-picker
@@ -181,7 +181,7 @@
     </el-dialog>
 
     <!-- 计划详情与人工调整 -->
-    <el-dialog v-model="detailVisible" title="排班计划详情" width="980px" destroy-on-close>
+    <el-dialog v-model="detailVisible" title="排班计划详情" width="min(1100px, 94vw)" destroy-on-close>
       <el-descriptions v-if="currentPlan" :column="3" border>
         <el-descriptions-item label="计划编码">{{ currentPlan.planCode }}</el-descriptions-item>
         <el-descriptions-item label="计划名称">{{ currentPlan.planName }}</el-descriptions-item>
@@ -226,7 +226,7 @@
           placeholder="日期"
           style="width: 150px"
         />
-        <el-input-number v-model="newDetail.plannedHours" :min="0" :precision="2" style="width: 120px" />
+        <el-input-number controls-position="right" v-model="newDetail.plannedHours" :min="0" :precision="2" style="width: 120px" />
         <el-button type="primary" plain @click="addDetail">添加明细</el-button>
       </div>
 

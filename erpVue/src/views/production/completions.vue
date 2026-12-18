@@ -109,12 +109,12 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="完工数量" prop="quantity">
-              <el-input-number v-model="form.quantity" :min="0.0001" :precision="4" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.quantity" :min="0.0001" :precision="4" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="合格数量">
-              <el-input-number v-model="form.qualifiedQuantity" :min="0" :precision="4" style="width: 100%" />
+              <el-input-number controls-position="right" v-model="form.qualifiedQuantity" :min="0" :precision="4" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
