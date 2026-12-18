@@ -54,6 +54,13 @@ public class PayableController {
         return Result.success(payableService.createFromPurchaseOrder(purchaseOrderId));
     }
 
+    @PostMapping("/from-purchase-inbound/{purchaseOrderId}")
+    @RequiresPermission("finance:payable:add")
+    @OperationLog(module = "成本财务", action = "按采购入库生成应付")
+    public Result<PayableVO> fromPurchaseInbound(@PathVariable Long purchaseOrderId) {
+        return Result.success(payableService.createFromPurchaseInbound(purchaseOrderId));
+    }
+
     @PutMapping("/{id}")
     @RequiresPermission("finance:payable:edit")
     @OperationLog(module = "成本财务", action = "编辑应付账")

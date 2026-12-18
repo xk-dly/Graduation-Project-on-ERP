@@ -194,6 +194,9 @@ export function createPayable(data: any) {
 export function createPayableFromPurchaseOrder(purchaseOrderId: number) {
   return request.post<PayableVO>(`/finance/payables/from-purchase-order/${purchaseOrderId}`)
 }
+export function createPayableFromPurchaseInbound(purchaseOrderId: number) {
+  return request.post<PayableVO>(`/finance/payables/from-purchase-inbound/${purchaseOrderId}`)
+}
 export function updatePayable(id: number, data: any) {
   return request.put<PayableVO>(`/finance/payables/${id}`, data)
 }

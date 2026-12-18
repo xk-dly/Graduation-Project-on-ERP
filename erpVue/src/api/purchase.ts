@@ -102,6 +102,11 @@ export interface PurchaseOrderVO {
   remark?: string
   createdAt?: string
   itemCount?: number
+  inboundAmount?: number
+  canGeneratePayable?: boolean
+  payableId?: number
+  payableAmount?: number
+  payablePaidAmount?: number
   items?: PoItemVO[]
   changes?: OrderChangeVO[]
 }
@@ -214,6 +219,9 @@ export function confirmOrder(id: number, generatePayable = false) {
 }
 export function cancelOrder(id: number) {
   return request.post<PurchaseOrderVO>(`/purchase/orders/${id}/cancel`)
+}
+export function inboundOrder(id: number, data: any) {
+  return request.post<any>(`/purchase/orders/${id}/inbound`, data)
 }
 export function pageOrderChanges(params: Record<string, any>) {
   return request.get<PurchasePage<OrderChangeVO>>('/purchase/order-changes', { params })

@@ -19,6 +19,10 @@ public interface PayableService extends IService<Payable> {
 
     PayableVO createFromPurchaseOrderIfAbsent(Long purchaseOrderId);
 
+    PayableVO createFromPurchaseInbound(Long purchaseOrderId);
+
+    void fillOrderInboundInfo(java.util.List<com.sistaaa.erp.purchase.vo.PurchaseOrderVO> orders);
+
     PayableVO updatePayable(Long id, PayableDTO dto);
 
     void deletePayable(Long id);

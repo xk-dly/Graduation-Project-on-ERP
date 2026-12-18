@@ -5,7 +5,9 @@ import com.sistaaa.erp.finance.service.PayableService;
 import com.sistaaa.erp.purchase.dto.AuditDTO;
 import com.sistaaa.erp.purchase.dto.OrderChangeDTO;
 import com.sistaaa.erp.purchase.dto.OrderDTO;
+import com.sistaaa.erp.purchase.dto.OrderInboundDTO;
 import com.sistaaa.erp.purchase.dto.PurchaseQueryDTO;
+import com.sistaaa.erp.purchase.service.PurchaseInboundService;
 import com.sistaaa.erp.purchase.service.PurchaseOrderService;
 import com.sistaaa.erp.purchase.vo.OrderChangeVO;
 import com.sistaaa.erp.purchase.vo.PurchaseOrderVO;
@@ -29,23 +31,30 @@ public class PurchaseOrderController {
 
     private final PurchaseOrderService orderService;
     private final PayableService payableService;
+    private final PurchaseInboundService purchaseInboundService;
 
     public PurchaseOrderController(PurchaseOrderService orderService,
-                                   PayableService payableService) {
+                                   PayableService payableService,
+                                   PurchaseInboundService purchaseInboundService) {
         this.orderService = orderService;
         this.payableService = payableService;
+        this.purchaseInboundService = purchaseInboundService;
     }
 
     @GetMapping("/orders")
     @RequiresPermission("purchase:order:list")
     public Result<PageResult<PurchaseOrderVO>> page(PurchaseQueryDTO query) {
-        return Result.success(orderService.pageOrders(query));
+        PageResult<PurchaseOrderVO> page = orderService.pageOrders(query);
+        payableService.fillOrderInboundInfo(page.getList());
+        return Result.success(page);
     }
 
     @GetMapping("/orders/{id}")
     @RequiresPermission("purchase:order:list")
     public Result<PurchaseOrderVO> detail(@PathVariable Long id) {
-        return Result.success(orderService.getOrder(id));
+        PurchaseOrderVO vo = orderService.getOrder(id);
+        payableService.fillOrderInboundInfo(java.util.List.of(vo));
+        return Result.success(vo);
     }
 
     @PostMapping("/orders")
@@ -80,6 +89,15 @@ public class PurchaseOrderController {
             payableService.createFromPurchaseOrderIfAbsent(id);
         }
         return Result.success(vo);
+    }
+
+    @PostMapping("/orders/{id}/inbound")
+    @RequiresPermission("purchase:receipt:add")
+    @OperationLog(module = "采购管理", action = "采购订单快捷入库")
+    public Result<com.sistaaa.erp.inventory.vo.InboundOrderVO> inbound(
+            @PathVariable Long id,
+            @Valid @RequestBody OrderInboundDTO dto) {
+        return Result.success(purchaseInboundService.inboundOrder(id, dto));
     }
 
     @PostMapping("/orders/{id}/cancel")

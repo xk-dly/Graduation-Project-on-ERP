@@ -32,6 +32,11 @@ public class PurchaseOrderVO {
     private String remark;
     private LocalDateTime createdAt;
     private Integer itemCount;
+    private BigDecimal inboundAmount;
+    private Boolean canGeneratePayable;
+    private Long payableId;
+    private BigDecimal payableAmount;
+    private BigDecimal payablePaidAmount;
     private List<PoItemVO> items;
     private List<OrderChangeVO> changes;
 }

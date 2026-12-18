@@ -15,7 +15,14 @@ import com.sistaaa.erp.finance.mapper.PaymentRecordMapper;
 import com.sistaaa.erp.finance.service.FinanceSupport;
 import com.sistaaa.erp.finance.service.PayableService;
 import com.sistaaa.erp.finance.vo.PayableVO;
+import com.sistaaa.erp.inventory.entity.InboundOrder;
+import com.sistaaa.erp.inventory.entity.InboundOrderItem;
+import com.sistaaa.erp.inventory.mapper.InboundOrderItemMapper;
+import com.sistaaa.erp.inventory.mapper.InboundOrderMapper;
 import com.sistaaa.erp.masterdata.entity.Supplier;
+import com.sistaaa.erp.purchase.entity.GoodsReceipt;
+import com.sistaaa.erp.purchase.mapper.GoodsReceiptMapper;
+import com.sistaaa.erp.purchase.vo.PurchaseOrderVO;
 import com.sistaaa.erp.masterdata.service.CodingRuleService;
 import com.sistaaa.erp.purchase.entity.PurchaseOrder;
 import com.sistaaa.erp.purchase.service.PurchaseOrderService;
@@ -28,8 +35,11 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -41,15 +51,24 @@ public class PayableServiceImpl extends ServiceImpl<PayableMapper, Payable>
     private final PurchaseOrderService purchaseOrderService;
     private final FinanceSupport support;
     private final CodingRuleService codingRuleService;
+    private final GoodsReceiptMapper goodsReceiptMapper;
+    private final InboundOrderMapper inboundOrderMapper;
+    private final InboundOrderItemMapper inboundOrderItemMapper;
 
     public PayableServiceImpl(PaymentRecordMapper paymentMapper,
                               PurchaseOrderService purchaseOrderService,
                               FinanceSupport support,
-                              CodingRuleService codingRuleService) {
+                              CodingRuleService codingRuleService,
+                              GoodsReceiptMapper goodsReceiptMapper,
+                              InboundOrderMapper inboundOrderMapper,
+                              InboundOrderItemMapper inboundOrderItemMapper) {
         this.paymentMapper = paymentMapper;
         this.purchaseOrderService = purchaseOrderService;
         this.support = support;
         this.codingRuleService = codingRuleService;
+        this.goodsReceiptMapper = goodsReceiptMapper;
+        this.inboundOrderMapper = inboundOrderMapper;
+        this.inboundOrderItemMapper = inboundOrderItemMapper;
     }
 
     @Override
@@ -174,6 +193,125 @@ public class PayableServiceImpl extends ServiceImpl<PayableMapper, Payable>
             return getPayable(existing.getId());
         }
         return createFromPurchaseOrder(purchaseOrderId);
+    }
+
+    @Override
+    @Transactional
+    public PayableVO createFromPurchaseInbound(Long purchaseOrderId) {
+        PurchaseOrder order = purchaseOrderService.getById(purchaseOrderId);
+        if (order == null) {
+            throw new ServiceException("采购订单不存在");
+        }
+        BigDecimal inboundAmount = nvl(calcInboundAmounts(List.of(purchaseOrderId)).get(purchaseOrderId));
+        if (inboundAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ServiceException("该采购订单尚无已完成的采购入库，不能生成应付");
+        }
+        Payable existing = getOne(new QueryWrapper<Payable>()
+                .eq("purchase_order_id", purchaseOrderId).last("LIMIT 1"));
+        if (existing == null) {
+            Payable row = new Payable();
+            String no = codingRuleService.generateCode("payables");
+            row.setRecordId(RecordIdGenerator.generate("payables", no));
+            row.setPayableNo(no);
+            row.setPurchaseOrderId(purchaseOrderId);
+            row.setSupplierId(order.getSupplierId());
+            row.setAmount(inboundAmount);
+            row.setPaidAmount(BigDecimal.ZERO);
+            row.setDueDate(order.getOrderDate() == null
+                    ? LocalDate.now().plusDays(30) : order.getOrderDate().plusDays(30));
+            row.setStatus(0);
+            row.setDeptId(order.getDeptId());
+            row.setRemark("由采购订单 " + order.getOrderNo() + " 已入库金额生成");
+            save(row);
+            return getPayable(row.getId());
+        }
+        BigDecimal payableAmount = nvl(existing.getAmount());
+        if (payableAmount.compareTo(inboundAmount) >= 0) {
+            throw new ServiceException("该采购订单应付金额已覆盖当前已入库金额，无需重复生成");
+        }
+        if (nvl(existing.getPaidAmount()).compareTo(BigDecimal.ZERO) > 0) {
+            throw new ServiceException("该应付已开始付款，新增入库差额请手动新增应付");
+        }
+        existing.setAmount(inboundAmount);
+        existing.setRemark("按采购订单 " + order.getOrderNo() + " 已入库金额更新");
+        updateById(existing);
+        return getPayable(existing.getId());
+    }
+
+    @Override
+    public void fillOrderInboundInfo(List<PurchaseOrderVO> orders) {
+        if (orders == null || orders.isEmpty()) {
+            return;
+        }
+        List<Long> orderIds = orders.stream().map(PurchaseOrderVO::getId)
+                .filter(Objects::nonNull).distinct().toList();
+        Map<Long, BigDecimal> inboundAmounts = calcInboundAmounts(orderIds);
+        Map<Long, Payable> payableMap = new HashMap<>();
+        if (!orderIds.isEmpty()) {
+            List<Payable> payables = baseMapper.selectList(new QueryWrapper<Payable>()
+                    .in("purchase_order_id", orderIds).orderByAsc("id"));
+            for (Payable payable : payables) {
+                payableMap.putIfAbsent(payable.getPurchaseOrderId(), payable);
+            }
+        }
+        for (PurchaseOrderVO vo : orders) {
+            BigDecimal inbound = nvl(inboundAmounts.get(vo.getId()));
+            vo.setInboundAmount(inbound);
+            Payable payable = payableMap.get(vo.getId());
+            if (payable != null) {
+                vo.setPayableId(payable.getId());
+                vo.setPayableAmount(nvl(payable.getAmount()));
+                vo.setPayablePaidAmount(nvl(payable.getPaidAmount()));
+            }
+            boolean canGenerate = false;
+            if (inbound.compareTo(BigDecimal.ZERO) > 0
+                    && vo.getStatus() != null && vo.getStatus() != 0 && vo.getStatus() != 4) {
+                if (payable == null) {
+                    canGenerate = true;
+                } else if (nvl(payable.getPaidAmount()).compareTo(BigDecimal.ZERO) == 0
+                        && nvl(payable.getAmount()).compareTo(inbound) < 0) {
+                    canGenerate = true;
+                }
+            }
+            vo.setCanGeneratePayable(canGenerate);
+        }
+    }
+
+    private Map<Long, BigDecimal> calcInboundAmounts(List<Long> orderIds) {
+        if (orderIds == null || orderIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<GoodsReceipt> receipts = goodsReceiptMapper.selectList(new QueryWrapper<GoodsReceipt>()
+                .in("order_id", orderIds));
+        if (receipts.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, Long> receiptOrder = new HashMap<>();
+        for (GoodsReceipt receipt : receipts) {
+            receiptOrder.put(receipt.getId(), receipt.getOrderId());
+        }
+        List<InboundOrder> inbounds = inboundOrderMapper.selectList(new QueryWrapper<InboundOrder>()
+                .eq("inbound_type", 1).eq("status", 2).in("source_order_id", receiptOrder.keySet()));
+        Map<Long, Long> inboundToOrder = new HashMap<>();
+        for (InboundOrder inbound : inbounds) {
+            Long orderId = receiptOrder.get(inbound.getSourceOrderId());
+            if (orderId != null) {
+                inboundToOrder.put(inbound.getId(), orderId);
+            }
+        }
+        if (inboundToOrder.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<InboundOrderItem> items = inboundOrderItemMapper.selectList(new QueryWrapper<InboundOrderItem>()
+                .in("inbound_id", inboundToOrder.keySet()));
+        Map<Long, BigDecimal> result = new HashMap<>();
+        for (InboundOrderItem item : items) {
+            Long orderId = inboundToOrder.get(item.getInboundId());
+            if (orderId != null) {
+                result.merge(orderId, nvl(item.getAmount()), BigDecimal::add);
+            }
+        }
+        return result;
     }
 
     @Override

@@ -33,21 +33,21 @@
     </el-card>
 
     <el-card shadow="never">
-      <el-table v-loading="loading" :data="list" stripe row-key="id">
-        <el-table-column prop="orderNo" label="采购单号" min-width="150" />
-        <el-table-column prop="supplierName" label="供应商" min-width="160" />
-        <el-table-column prop="requisitionNo" label="来源申请" min-width="140" />
-        <el-table-column prop="orderDate" label="下单日期" width="120" />
-        <el-table-column prop="expectedDate" label="预计到货" width="120" />
-        <el-table-column label="订单金额" width="120" align="right">
+      <el-table v-loading="loading" :data="list" stripe row-key="id" class="orders-table">
+        <el-table-column prop="orderNo" label="采购单号" min-width="160" class-name="nowrap-col" />
+        <el-table-column prop="supplierName" label="供应商" min-width="105" />
+        <el-table-column prop="requisitionNo" label="来源申请" min-width="95" />
+        <el-table-column prop="orderDate" label="下单日期" width="130" class-name="nowrap-col" />
+        <el-table-column prop="expectedDate" label="预计到货" width="130" class-name="nowrap-col" />
+        <el-table-column label="订单金额" width="105" align="right" class-name="nowrap-col">
           <template #default="{ row }">{{ money(row.totalAmount) }}</template>
         </el-table-column>
-        <el-table-column label="状态" width="100" align="center">
+        <el-table-column label="状态" width="85" align="center">
           <template #default="{ row }">
             <el-tag :type="statusTag(row.status)" size="small">{{ row.statusText || statusText(row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="330" fixed="right">
+        <el-table-column label="操作" width="300" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">详情</el-button>
             <el-button
@@ -67,6 +67,24 @@
               @click="confirmRow(row)"
             >
               确认
+            </el-button>
+            <el-button
+              v-if="row.status === 1 || row.status === 2"
+              v-permission="'purchase:receipt:add'"
+              link
+              type="primary"
+              @click="openInbound(row)"
+            >
+              入库
+            </el-button>
+            <el-button
+              v-if="row.canGeneratePayable"
+              v-permission="'finance:payable:add'"
+              link
+              type="success"
+              @click="generatePayable(row)"
+            >
+              生成应付
             </el-button>
             <el-button
               v-if="row.status === 0 || row.status === 1"
@@ -111,7 +129,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑采购订单' : '新增采购订单'" width="1000px" destroy-on-close>
+    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑采购订单' : '新增采购订单'" width="min(1100px, 94vw)" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-row :gutter="16">
           <el-col :span="8">
@@ -185,14 +203,14 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="数量" width="120">
+        <el-table-column label="数量" width="150">
           <template #default="{ row }">
-            <el-input-number v-model="row.quantity" :min="0.0001" :precision="4" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.quantity" :min="0.0001" :precision="4" size="small" style="width: 100%" />
           </template>
         </el-table-column>
-        <el-table-column label="单价" width="130">
+        <el-table-column label="单价" width="150">
           <template #default="{ row }">
-            <el-input-number v-model="row.unitPrice" :min="0" :precision="4" size="small" style="width: 100%" />
+            <el-input-number controls-position="right" v-model="row.unitPrice" :min="0" :precision="4" size="small" style="width: 100%" />
           </template>
         </el-table-column>
         <el-table-column label="金额" width="110" align="right">
@@ -201,7 +219,7 @@
         <el-table-column label="备注" min-width="150">
           <template #default="{ row }"><el-input v-model="row.remark" size="small" /></template>
         </el-table-column>
-        <el-table-column label="操作" width="70" align="center">
+        <el-table-column label="操作" width="80" align="center" fixed="right">
           <template #default="{ $index }">
             <el-button link type="danger" size="small" @click="form.items.splice($index, 1)">删除</el-button>
           </template>
@@ -215,7 +233,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="detailVisible" title="采购订单详情" width="1000px" destroy-on-close>
+    <el-dialog v-model="detailVisible" title="采购订单详情" width="min(1100px, 94vw)" destroy-on-close>
       <el-descriptions :column="3" border size="small">
         <el-descriptions-item label="采购单号">{{ detail.orderNo }}</el-descriptions-item>
         <el-descriptions-item label="供应商">{{ detail.supplierName }}</el-descriptions-item>
@@ -223,9 +241,13 @@
         <el-descriptions-item label="下单日期">{{ detail.orderDate }}</el-descriptions-item>
         <el-descriptions-item label="预计到货">{{ detail.expectedDate || '-' }}</el-descriptions-item>
         <el-descriptions-item label="订单金额">{{ money(detail.totalAmount) }}</el-descriptions-item>
+        <el-descriptions-item label="已入库金额">{{ money(detail.inboundAmount) }}</el-descriptions-item>
+        <el-descriptions-item label="应付账款">
+          {{ detail.payableId ? `${money(detail.payableAmount)}（已付 ${money(detail.payablePaidAmount)}）` : '未生成' }}
+        </el-descriptions-item>
+        <el-descriptions-item label="状态">{{ detail.statusText }}</el-descriptions-item>
         <el-descriptions-item label="采购部门">{{ detail.deptName || '-' }}</el-descriptions-item>
         <el-descriptions-item label="操作员">{{ detail.operatorName || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="状态">{{ detail.statusText }}</el-descriptions-item>
         <el-descriptions-item label="备注" :span="3">{{ detail.remark || '-' }}</el-descriptions-item>
       </el-descriptions>
 
@@ -280,6 +302,74 @@
       </el-table>
     </el-dialog>
 
+    <el-dialog v-model="inboundVisible" title="采购订单入库" width="min(960px, 94vw)" destroy-on-close>
+      <el-descriptions :column="3" border size="small">
+        <el-descriptions-item label="采购单号">{{ inboundOrderRow.orderNo }}</el-descriptions-item>
+        <el-descriptions-item label="供应商">{{ inboundOrderRow.supplierName }}</el-descriptions-item>
+        <el-descriptions-item label="已入库金额">{{ money(inboundOrderRow.inboundAmount) }}</el-descriptions-item>
+      </el-descriptions>
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        title="确认后自动完成到货验收并生成本次采购入库草稿（全部按合格入库），请到库存管理 → 入库管理点击“完成入库”后库存才增加；可分批多次入库。"
+        style="margin: 12px 0"
+      />
+      <el-form label-width="90px">
+        <el-row :gutter="16">
+          <el-col :span="8">
+            <el-form-item label="入库仓库" required>
+              <el-select v-model="inboundForm.warehouseId" filterable style="width: 100%">
+                <el-option v-for="item in warehouseOptions" :key="item.value" :label="item.label" :value="item.value" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="入库日期" required>
+              <el-date-picker v-model="inboundForm.inboundDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="备注">
+              <el-input v-model="inboundForm.remark" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+      </el-form>
+      <el-table :data="inboundItems" border size="small" row-key="poItemId">
+        <el-table-column prop="itemCode" label="物料编码" width="120" />
+        <el-table-column prop="itemName" label="物料名称" min-width="120" />
+        <el-table-column prop="unit" label="单位" width="55" />
+        <el-table-column label="订购数量" width="95" align="right">
+          <template #default="{ row }">{{ qty(row.quantity) }}</template>
+        </el-table-column>
+        <el-table-column label="已收数量" width="95" align="right">
+          <template #default="{ row }">{{ qty(row.receivedQuantity) }}</template>
+        </el-table-column>
+        <el-table-column label="剩余未入库" width="105" align="right">
+          <template #default="{ row }">{{ qty(row.remain) }}</template>
+        </el-table-column>
+        <el-table-column label="本次入库数量" width="160">
+          <template #default="{ row }">
+            <el-input-number
+              controls-position="right"
+              v-model="row.inboundQty"
+              :min="0"
+              :max="row.remain"
+              :precision="4"
+              :disabled="row.remain <= 0"
+              size="small"
+              style="width: 100%"
+            />
+          </template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="inboundVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitInbound">确认入库</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="changeVisible" title="采购订单变更" width="560px" destroy-on-close>
       <el-form label-width="100px">
         <el-form-item label="变更类型">
@@ -302,10 +392,10 @@
           </el-select>
         </el-form-item>
         <el-form-item v-if="changeForm.changeType === 1" label="新数量">
-          <el-input-number v-model="changeForm.quantity" :min="0.0001" :precision="4" style="width: 100%" />
+          <el-input-number controls-position="right" v-model="changeForm.quantity" :min="0.0001" :precision="4" style="width: 100%" />
         </el-form-item>
         <el-form-item v-if="changeForm.changeType === 2" label="新单价">
-          <el-input-number v-model="changeForm.unitPrice" :min="0" :precision="4" style="width: 100%" />
+          <el-input-number controls-position="right" v-model="changeForm.unitPrice" :min="0" :precision="4" style="width: 100%" />
         </el-form-item>
         <el-form-item v-if="changeForm.changeType === 3" label="新交期">
           <el-date-picker v-model="changeForm.expectedDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
@@ -341,11 +431,13 @@ import {
   deleteOrder,
   getOrder,
   getRequisition,
+  inboundOrder,
   pageOrders,
   pageRequisitions,
   updateOrder,
 } from '@/api/purchase'
-import { pageItems, pageSuppliers } from '@/api/masterdata'
+import { createPayableFromPurchaseInbound } from '@/api/finance'
+import { pageItems, pageSuppliers, pageWarehouses } from '@/api/masterdata'
 import { pageEmployees } from '@/api/hr'
 import { getDeptTree } from '@/api/system'
 
@@ -361,6 +453,7 @@ if (route.query.status !== undefined) query.status = Number(route.query.status)
 const itemOptions = ref([])
 const supplierOptions = ref([])
 const employeeOptions = ref([])
+const warehouseOptions = ref([])
 const requisitionOptions = ref([])
 const deptTree = ref([])
 
@@ -375,6 +468,77 @@ const statusText = (value) => statusOptions.find((item) => item.value === value)
 const statusTag = (value) => ({ 0: 'info', 1: 'primary', 2: 'warning', 3: 'success', 4: 'info' }[value] || 'info')
 const changeTag = (value) => ({ 0: 'warning', 1: 'success', 2: 'danger' }[value] || 'info')
 const money = (value) => Number(value || 0).toFixed(2)
+const qty = (value) => Number(value || 0).toFixed(4)
+
+async function generatePayable(row) {
+  await ElMessageBox.confirm(
+    `将按累计已完成采购入库金额 ${money(row.inboundAmount)} 生成/更新应付账款，是否继续？`,
+    '生成应付',
+    { type: 'warning' },
+  )
+  const payable = await createPayableFromPurchaseInbound(row.id)
+  ElMessage.success(`应付账款已生成/更新：${payable.payableNo}，金额 ${money(payable.amount)}`)
+  load()
+}
+
+const inboundVisible = ref(false)
+const inboundOrderRow = ref({})
+const inboundItems = ref([])
+const inboundForm = reactive({ warehouseId: null, inboundDate: new Date().toISOString().slice(0, 10), remark: '' })
+async function openInbound(row) {
+  const detail = await getOrder(row.id)
+  inboundOrderRow.value = detail
+  inboundForm.warehouseId = warehouseOptions.value[0]?.value || null
+  inboundForm.inboundDate = today()
+  inboundForm.remark = ''
+  inboundItems.value = (detail.items || []).map((item) => {
+    const remain = Math.max(0, Number(item.quantity || 0) - Number(item.receivedQuantity || 0))
+    return {
+      poItemId: item.id,
+      itemCode: item.itemCode,
+      itemName: item.itemName,
+      unit: item.unit,
+      quantity: item.quantity,
+      receivedQuantity: item.receivedQuantity,
+      remain,
+      inboundQty: remain,
+    }
+  })
+  inboundVisible.value = true
+}
+async function submitInbound() {
+  if (!inboundForm.warehouseId) {
+    ElMessage.warning('请选择入库仓库')
+    return
+  }
+  if (!inboundForm.inboundDate) {
+    ElMessage.warning('请选择入库日期')
+    return
+  }
+  const items = inboundItems.value.filter((item) => Number(item.inboundQty || 0) > 0)
+  if (!items.length) {
+    ElMessage.warning('至少需要一条本次入库数量大于 0 的明细')
+    return
+  }
+  if (items.some((item) => Number(item.inboundQty) > Number(item.remain))) {
+    ElMessage.warning('本次入库数量不能超过剩余未入库数量')
+    return
+  }
+  submitting.value = true
+  try {
+    const inbound = await inboundOrder(inboundOrderRow.value.id, {
+      warehouseId: inboundForm.warehouseId,
+      inboundDate: inboundForm.inboundDate,
+      remark: inboundForm.remark || undefined,
+      items: items.map((item) => ({ poItemId: item.poItemId, quantity: item.inboundQty })),
+    })
+    ElMessage.success(`采购入库草稿 ${inbound.inboundNo} 已生成，请到入库管理完成入库`)
+    inboundVisible.value = false
+    load()
+  } finally {
+    submitting.value = false
+  }
+}
 
 async function load() {
   loading.value = true
@@ -700,12 +864,17 @@ async function loadRequisitions() {
 }
 
 onMounted(async () => {
-  const [items, suppliers, employees, depts] = await Promise.all([
+  const [items, suppliers, employees, depts, warehouses] = await Promise.all([
     pageItems({ page: 1, pageSize: 1000 }),
     pageSuppliers({ page: 1, pageSize: 1000 }),
     pageEmployees({ page: 1, pageSize: 1000 }),
     getDeptTree(),
+    pageWarehouses({ page: 1, pageSize: 200 }),
   ])
+  warehouseOptions.value = (warehouses.list || []).map((item) => ({
+    value: item.id,
+    label: `${item.warehouseCode} - ${item.warehouseName}`,
+  }))
   itemOptions.value = (items.list || []).map((item) => ({
     value: item.id,
     label: `${item.itemCode} - ${item.itemName}`,
@@ -786,5 +955,11 @@ onMounted(async () => {
   text-align: right;
   font-weight: 600;
   color: var(--txt-primary);
+}
+.orders-table :deep(.nowrap-col .cell) {
+  white-space: nowrap;
+}
+.orders-table :deep(td .el-button + .el-button) {
+  margin-left: 8px;
 }
 </style>
